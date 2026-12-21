@@ -19,6 +19,8 @@ class StorageService:
         self._settings = settings
         self._local_dir = Path(settings.local_models_dir)
         self._local_dir.mkdir(parents=True, exist_ok=True)
+        self._resources_dir = Path(settings.local_resources_dir)
+        self._resources_dir.mkdir(parents=True, exist_ok=True)
 
     def _s3_configured(self) -> bool:
         return bool(self._settings.s3_endpoint_url and self._settings.s3_access_key and self._settings.s3_secret_key)
@@ -70,6 +72,112 @@ class StorageService:
                 return obj["Body"].read()
             except (BotoCoreError, ClientError, Exception) as exc:
                 logger.warning("Failed to fetch GLB from S3/MinIO for job %s: %s", job_id, exc)
+                return None
+
+    def save_resource_file(
+        self,
+        session_id: str,
+        resource_id: str,
+        filename: str,
+        data: bytes,
+        content_type: str = "application/octet-stream",
+    ) -> tuple[str, str]:
+        """Store an uploaded resource file in S3/MinIO or local disk without exposing credentials."""
+        safe_name = Path(filename).name
+        key = f"resources/{session_id}/{resource_id}_{safe_name}"
+        if self._s3_configured():
+            try:
+                client = self._get_s3_client()
+                try:
+                    client.head_bucket(Bucket=self._settings.s3_bucket_name)
+                except ClientError:
+                    client.create_bucket(Bucket=self._settings.s3_bucket_name)
+                client.put_object(
+                    Bucket=self._settings.s3_bucket_name,
+                    Key=key,
+                    Body=data,
+                    ContentType=content_type,
+                )
+                return "s3", f"s3://{self._settings.s3_bucket_name}/{key}"
+            except (BotoCoreError, ClientError, Exception) as exc:
+                logger.warning("S3 resource upload failed, falling back to local storage: %s", exc)
+
+        session_dir = self._resources_dir / session_id
+        session_dir.mkdir(parents=True, exist_ok=True)
+        local_path = session_dir / f"{resource_id}_{safe_name}"
+        local_path.write_bytes(data)
+        return "local", str(local_path)
+
+    def load_resource_file(self, session_id: str, resource_id: str, filename: str) -> Optional[bytes]:
+        """Retrieve an uploaded resource file from local disk or S3/MinIO."""
+        safe_name = Path(filename).name
+        local_path = self._resources_dir / session_id / f"{resource_id}_{safe_name}"
+        if local_path.exists():
+            return local_path.read_bytes()
+
+        if self._s3_configured():
+            key = f"resources/{session_id}/{resource_id}_{safe_name}"
+            try:
+                client = self._get_s3_client()
+                obj = client.get_object(Bucket=self._settings.s3_bucket_name, Key=key)
+                return obj["Body"].read()
+            except (BotoCoreError, ClientError, Exception) as exc:
+                logger.warning("Failed to fetch resource from S3/MinIO: %s", exc)
+                return None
+
+        return None
+
+        return None
+
+    def save_resource_file(
+        self,
+        session_id: str,
+        resource_id: str,
+        filename: str,
+        data: bytes,
+        content_type: str = "application/octet-stream",
+    ) -> tuple[str, str]:
+        """Store an uploaded resource file in S3/MinIO or local disk without exposing credentials."""
+        safe_name = Path(filename).name
+        key = f"resources/{session_id}/{resource_id}_{safe_name}"
+        if self._s3_configured():
+            try:
+                client = self._get_s3_client()
+                try:
+                    client.head_bucket(Bucket=self._settings.s3_bucket_name)
+                except ClientError:
+                    client.create_bucket(Bucket=self._settings.s3_bucket_name)
+                client.put_object(
+                    Bucket=self._settings.s3_bucket_name,
+                    Key=key,
+                    Body=data,
+                    ContentType=content_type,
+                )
+                return "s3", f"s3://{self._settings.s3_bucket_name}/{key}"
+            except (BotoCoreError, ClientError, Exception) as exc:
+                logger.warning("S3 resource upload failed, falling back to local storage: %s", exc)
+
+        session_dir = self._resources_dir / session_id
+        session_dir.mkdir(parents=True, exist_ok=True)
+        local_path = session_dir / f"{resource_id}_{safe_name}"
+        local_path.write_bytes(data)
+        return "local", str(local_path)
+
+    def load_resource_file(self, session_id: str, resource_id: str, filename: str) -> Optional[bytes]:
+        """Retrieve an uploaded resource file from local disk or S3/MinIO."""
+        safe_name = Path(filename).name
+        local_path = self._resources_dir / session_id / f"{resource_id}_{safe_name}"
+        if local_path.exists():
+            return local_path.read_bytes()
+
+        if self._s3_configured():
+            key = f"resources/{session_id}/{resource_id}_{safe_name}"
+            try:
+                client = self._get_s3_client()
+                obj = client.get_object(Bucket=self._settings.s3_bucket_name, Key=key)
+                return obj["Body"].read()
+            except (BotoCoreError, ClientError, Exception) as exc:
+                logger.warning("Failed to fetch resource from S3/MinIO: %s", exc)
                 return None
 
         return None

@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     s3_bucket_name: str = "geotwin-assets"
     s3_region: str = "us-east-1"
     local_models_dir: str = "data/models"
+    local_resources_dir: str = "data/resources"
+    max_resource_file_bytes: int = 50 * 1024 * 1024
 
     # External Provider Settings (never expose secrets to frontend)
     geocoding_provider: str = "nominatim"
