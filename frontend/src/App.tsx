@@ -18,6 +18,7 @@ import { QualityReportPanel } from "./components/QualityReportPanel";
 import { Viewer3DShell } from "./components/Viewer3DShell";
 import { WithResourcesForm } from "./components/WithResourcesForm";
 import { WithoutResourcesForm } from "./components/WithoutResourcesForm";
+import { ReconstructionForm } from "./components/ReconstructionForm";
 import type {
   HealthResponse,
   JobCreateRequest,
