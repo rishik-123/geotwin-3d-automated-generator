@@ -172,7 +172,7 @@ class ReconstructionService:
             object_key=stored.object_key,
             sha256=stored.sha256,
             content_type=stored.content_type,
-            storage_backend=stored.backend,
+            storage_backend=stored.storage_backend,
             metadata=meta_dict,
             uploaded_at=_utc_now(),
         )
@@ -183,7 +183,7 @@ class ReconstructionService:
         self._append_log(
             session_id,
             "Asset Upload",
-            f"Uploaded {safe_name} ({stored.size_bytes} bytes) to {stored.backend}://{stored.bucket}/{stored.object_key}.",
+            f"Uploaded {safe_name} ({stored.size_bytes} bytes) to {stored.storage_backend}://{stored.bucket}/{stored.object_key}.",
         )
         return record
 

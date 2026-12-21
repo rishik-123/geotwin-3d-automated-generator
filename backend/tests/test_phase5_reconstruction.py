@@ -243,7 +243,7 @@ def test_real_usgs_3dep_laz_reconstruction_on_rustfs() -> None:
         data=laz_bytes,
         content_type="application/octet-stream",
     )
-    assert ds_obj.backend == "rustfs"
+    assert ds_obj.storage_backend == "rustfs"
 
     client = TestClient(app)
     s_res = client.post(
