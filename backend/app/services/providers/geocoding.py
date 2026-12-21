@@ -262,7 +262,136 @@ class GraphHopperGeocodingProvider(GeocodingProvider):
             raise GeocodingError(f"GraphHopper geocoding failed: {exc}") from exc
 
 
+_COORD_RE = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$")
+
+
+def _try_parse_coordinates(query: str) -> Optional[GeocodingSearchResponse]:
+    """Allow direct 'lat, lon' coordinate searches anywhere on Earth."""
+    m = _COORD_RE.match(query)
+    if not m:
+        return None
+    lat, lon = float(m.group(1)), float(m.group(2))
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return None
+    bbox = _ensure_locality_bbox([lon - 0.0022, lat - 0.0022, lon + 0.0022, lat + 0.0022])
+    return GeocodingSearchResponse(
+        query=query.strip(),
+        provider="coordinates",
+        cached=False,
+        ambiguous=False,
+        candidates=[
+            GeocodingCandidate(
+                place_id=f"coord:{lat:.6f},{lon:.6f}",
+                display_name=f"Coordinates ({lat:.5f}, {lon:.5f})",
+                lat=lat,
+                lon=lon,
+                bbox=bbox,
+                category="coordinates",
+                place_type="point",
+                source_provider="direct_coordinates",
+                licence="User-supplied coordinates",
+            )
+        ],
+    )
+
+
+def _build_relaxed_queries(query: str) -> list[str]:
+    """
+    Generate normalized and progressively relaxed sub-queries when an exact
+    building/company name (e.g. '72Corp,saki naka,andheri east') returns 0 hits.
+    """
+    variants: list[str] = []
+    # Split digit-letter / camelCase boundaries and normalize comma spacing
+    spaced = re.sub(r"(\d)([A-Za-z])", r"\1 \2", query)
+    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", spaced)
+    spaced = re.sub(r"\s*,\s*", ", ", spaced).strip(" ,")
+    if spaced and spaced.lower() != query.strip().lower():
+        variants.append(spaced)
+
+    base = spaced or query.strip()
+    parts = [p.strip() for p in base.split(",") if p.strip()]
+    for i in range(1, len(parts)):
+        sub = ", ".join(parts[i:])
+        if len(sub) >= 3 and sub not in variants:
+            variants.append(sub)
+
+    if len(parts) == 1:
+        words = base.split()
+        for i in range(1, min(len(words), 4)):
+            sub = " ".join(words[i:])
+            if len(sub) >= 3 and sub not in variants:
+                variants.append(sub)
+    return variants[:5]
+
+
+class ResilientGeocodingProvider(GeocodingProvider):
+    """
+    Multi-provider geocoder with automatic fallback (Nominatim <-> GraphHopper)
+    and progressive query relaxation so partial/unmapped building names still resolve
+    their surrounding street/locality anywhere on Earth.
+    """
+
+    def __init__(self, settings: Settings, cache: CacheService) -> None:
+        self._settings = settings
+        self._cache = cache
+        self._nominatim = NominatimGeocodingProvider(settings, cache)
+        self._graphhopper = (
+            GraphHopperGeocodingProvider(settings, cache) if settings.graphhopper_api_key else None
+        )
+
+    def _providers_in_order(self) -> list[GeocodingProvider]:
+        if self._settings.geocoding_provider.lower() == "graphhopper" and self._graphhopper is not None:
+            return [p for p in (self._graphhopper, self._nominatim) if p is not None]
+        return [p for p in (self._nominatim, self._graphhopper) if p is not None]
+
+    def search(self, query: str, limit: int = 5) -> GeocodingSearchResponse:
+        cleaned = query.strip()
+        if len(cleaned) < 2:
+            raise GeocodingError("Location query must be at least 2 characters.")
+
+        coord_hit = _try_parse_coordinates(cleaned)
+        if coord_hit is not None:
+            return coord_hit
+
+        providers = self._providers_in_order()
+        last_err: Optional[Exception] = None
+
+        # 1. Try exact query across configured providers
+        for prov in providers:
+            try:
+                res = prov.search(cleaned, limit=limit)
+                if res.candidates:
+                    return res
+            except GeocodingError as exc:
+                last_err = exc
+
+        # 2. Progressive relaxation across providers
+        for relaxed in _build_relaxed_queries(cleaned):
+            for prov in providers:
+                try:
+                    res = prov.search(relaxed, limit=limit)
+                    if res.candidates:
+                        return GeocodingSearchResponse(
+                            query=cleaned,
+                            provider=res.provider,
+                            cached=res.cached,
+                            ambiguous=len(res.candidates) > 1,
+                            candidates=res.candidates,
+                        )
+                except GeocodingError as exc:
+                    last_err = exc
+
+        if last_err is not None and not any(isinstance(p, NominatimGeocodingProvider) for p in providers):
+            raise last_err
+
+        return GeocodingSearchResponse(
+            query=cleaned,
+            provider=providers[0].__class__.__name__.lower().replace("geocodingprovider", ""),
+            cached=False,
+            ambiguous=False,
+            candidates=[],
+        )
+
+
 def get_geocoding_provider(settings: Settings, cache: CacheService) -> GeocodingProvider:
-    if settings.geocoding_provider.lower() == "graphhopper" and settings.graphhopper_api_key:
-        return GraphHopperGeocodingProvider(settings, cache)
-    return NominatimGeocodingProvider(settings, cache)
+    return ResilientGeocodingProvider(settings, cache)
