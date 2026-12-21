@@ -63,7 +63,6 @@ export default function App() {
     refreshJobs();
   }, [refreshJobs]);
 
-  // Poll active job while queued or running
   useEffect(() => {
     if (!selectedJob || (selectedJob.status !== "queued" && selectedJob.status !== "running")) {
       return;
@@ -79,18 +78,20 @@ export default function App() {
     return () => clearInterval(timer);
   }, [selectedJob]);
 
-  // Fetch real unified geographic dataset when selected job completes
   useEffect(() => {
     setDataset(null);
     setDatasetError(null);
     if (!selectedJob || selectedJob.status !== "completed" || selectedJob.mode !== "without_resources") {
       return;
     }
+    if (selectedJob.model_url) {
+      return;
+    }
     apiClient
       .getJobDataset(selectedJob.id)
       .then((ds) => setDataset(ds))
       .catch((err) => setDatasetError(err instanceof Error ? err.message : "Could not load dataset"));
-  }, [selectedJob?.id, selectedJob?.status, selectedJob?.mode]);
+  }, [selectedJob?.id, selectedJob?.status, selectedJob?.mode, selectedJob?.model_url]);
 
   const handleCreateJob = async (payload: JobCreateRequest) => {
     setSubmitting(true);
@@ -116,6 +117,21 @@ export default function App() {
     }
   };
 
+  const handleGenerate3D = async (datasetJobId: string) => {
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const genJob = await apiClient.generate3D(datasetJobId);
+      setJobs((prev) => [genJob, ...prev]);
+      setSelectedJobId(genJob.id);
+      setActiveTab("status");
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Failed to start 3D generation");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const navItems: { id: Tab; label: string; icon: typeof PlusCircle }[] = [
     { id: "create", label: "Create Digital Twin", icon: PlusCircle },
     { id: "projects", label: "Previous Projects", icon: FolderKanban },
@@ -127,7 +143,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col lg:flex-row">
-      {/* Sidebar */}
       <aside className="w-full lg:w-64 border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900/50 p-5 flex flex-col justify-between">
         <div>
           <div className="flex items-center gap-2.5 mb-6">
@@ -136,7 +151,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-sm font-bold tracking-tight text-white">GeoTwin 3D</h1>
-              <p className="text-[11px] text-slate-400">Phase 2 Acquisition</p>
+              <p className="text-[11px] text-slate-400">Phase 3 3D Engine</p>
             </div>
           </div>
 
@@ -169,9 +184,7 @@ export default function App() {
             <span>Backend API</span>
           </div>
           {health ? (
-            <p className="mt-1 text-emerald-400">
-              Connected ({health.version})
-            </p>
+            <p className="mt-1 text-emerald-400">Connected ({health.version})</p>
           ) : healthError ? (
             <p className="mt-1 text-rose-400">API unreachable</p>
           ) : (
@@ -180,8 +193,7 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 p-6 lg:p-8 max-w-5xl">
+      <main className="flex-1 p-6 lg:p-8 max-w-6xl">
         {activeTab === "create" && (
           <div className="space-y-6">
             <div>
@@ -250,14 +262,53 @@ export default function App() {
 
         {activeTab === "status" && (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold text-white">Generation Status & Processing Logs</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-bold text-white">Generation Status & Processing Logs</h2>
+              {selectedJob &&
+                selectedJob.status === "completed" &&
+                selectedJob.mode === "without_resources" &&
+                !selectedJob.model_url && (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => handleGenerate3D(selectedJob.id)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-xs font-semibold text-white hover:bg-cyan-500 disabled:opacity-40"
+                  >
+                    <Box className="h-4 w-4" />
+                    Generate 3D Digital Twin
+                  </button>
+                )}
+              {selectedJob?.model_url && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("viewer")}
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+                >
+                  <Box className="h-4 w-4" />
+                  Open in 3D Viewer
+                </button>
+              )}
+            </div>
             <JobStatusPanel job={selectedJob} onRetry={handleRetryJob} />
           </div>
         )}
 
         {activeTab === "map2d" && (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold text-white">2D Map Preview (Acquired OSM & Terrain)</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-bold text-white">2D Map Preview (Acquired OSM & Terrain)</h2>
+              {selectedJob && selectedJob.status === "completed" && dataset && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleGenerate3D(selectedJob.id)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-xs font-semibold text-white hover:bg-cyan-500 disabled:opacity-40"
+                >
+                  <Box className="h-4 w-4" />
+                  Generate 3D Digital Twin
+                </button>
+              )}
+            </div>
             {dataset ? (
               <div className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-4 text-xs">
@@ -305,8 +356,13 @@ export default function App() {
 
         {activeTab === "viewer" && (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold text-white">3D Viewer Shell</h2>
-            <Viewer3DShell modelUrl={selectedJob?.model_url} projectName={selectedJob?.project_name} />
+            <h2 className="text-xl font-bold text-white">3D Digital Twin Viewer</h2>
+            <Viewer3DShell
+              modelUrl={selectedJob?.model_url}
+              projectName={selectedJob?.project_name}
+              manifest={selectedJob?.generation_manifest}
+              jobStatus={selectedJob?.status}
+            />
           </div>
         )}
       </main>

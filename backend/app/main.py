@@ -16,7 +16,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
-        description="Automated 3D Digital Twin Generation Platform API (Phase 1 Foundation)",
+        description="Automated 3D Digital Twin Generation Platform API (Phase 3)",
     )
 
     app.add_middleware(

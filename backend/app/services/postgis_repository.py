@@ -100,6 +100,7 @@ class PostGISRepository:
             list(dataset.buildings.get("features", []))
             + list(dataset.roads.get("features", []))
             + list(dataset.open_spaces.get("features", []))
+            + list(dataset.pois.get("features", []))
         )
 
         try:

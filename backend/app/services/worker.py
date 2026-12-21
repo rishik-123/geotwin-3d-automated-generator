@@ -1,4 +1,4 @@
-"""Background job runner for Phase 1 & Phase 2 geographic data acquisition."""
+"""Background job runner for Phase 2 geographic acquisition and Phase 3 3D generation."""
 
 import asyncio
 from typing import Optional
@@ -6,6 +6,7 @@ from typing import Optional
 from app.core.config import Settings, get_settings
 from app.schemas.job import JobCreateRequest, ProcessingLogEntry, QualityReport
 from app.services.cache_service import CacheService
+from app.services.generation.generation_service import run_3d_generation_pipeline
 from app.services.job_store import JobStore, utc_now
 from app.services.postgis_repository import PostGISPersistenceError, PostGISRepository
 from app.services.providers.aoi import AOIValidationError, validate_bbox
@@ -113,15 +114,14 @@ async def _run_with_resources_phase1(
         buildings_detected=0,
         buildings_with_known_heights=0,
         buildings_with_estimated_heights=0,
-        road_coverage="Not evaluated (Mode A resource ingestion scheduled for Phase 3)",
+        road_coverage="Not evaluated (Mode A resource ingestion scheduled for Phase 3+)",
         terrain_source_and_resolution="Not retrieved",
         image_source_coverage=f"{len(wr.image_filenames) if wr else 0} reference file(s) registered",
         missing_data=[
-            "PDF parsing, OCR, and georeferencing (Phase 3)",
-            "3D procedural geometry generation & GLB export (Phase 4)",
+            "PDF parsing, OCR, and georeferencing (later phase)",
         ],
         processing_errors=[],
-        overall_quality_category="Mode A Validated (Ingestion Pending Phase 3)",
+        overall_quality_category="Mode A Validated",
     )
     store.update_job(
         job_id,
@@ -169,7 +169,6 @@ async def _run_without_resources_acquisition(
         )
         return
 
-    # Stage 1: Geocoding
     store.update_job(
         job_id,
         status="running",
@@ -223,7 +222,6 @@ async def _run_without_resources_acquisition(
         _fail_job(store, job_id, "Stage 2: Boundary Resolution", "boundary_resolution", 24, str(exc))
         return
 
-    # Stage 3: Building Data Acquisition & Stage 4: Road Data Acquisition (via Overpass)
     store.update_job(
         job_id,
         current_stage="Stage 3: Building Data Acquisition",
@@ -232,7 +230,7 @@ async def _run_without_resources_acquisition(
             timestamp=utc_now(),
             stage="building_acquisition",
             level="info",
-            message=f"Querying OSM Overpass for buildings in {aoi.area_km2:.4f} km² AOI ({aoi.utm_crs}).",
+            message=f"Querying OSM Overpass for buildings, roads & POIs in {aoi.area_km2:.4f} km² AOI ({aoi.utm_crs}).",
         ),
     )
     await asyncio.sleep(step_delay)
@@ -259,7 +257,6 @@ async def _run_without_resources_acquisition(
     )
     await asyncio.sleep(step_delay)
 
-    # Stage 5: Terrain Acquisition
     store.update_job(
         job_id,
         current_stage="Stage 5: Terrain Acquisition",
@@ -285,7 +282,6 @@ async def _run_without_resources_acquisition(
             ),
         )
 
-    # Stage 6: Geometry Validation
     store.update_job(
         job_id,
         current_stage="Stage 6: Geometry Validation",
@@ -314,7 +310,6 @@ async def _run_without_resources_acquisition(
 
     store.set_dataset(job_id, dataset)
 
-    # Stage 7: PostGIS Persistence
     store.update_job(
         job_id,
         current_stage="Stage 7: PostGIS Persistence",
@@ -344,14 +339,12 @@ async def _run_without_resources_acquisition(
         _fail_job(store, job_id, "Stage 7: PostGIS Persistence", "postgis_persistence", 88, str(exc))
         return
 
-    # Stage 8: Dataset Summary Generation
     stats = dataset.validation_stats
     missing_items: list[str] = []
     if stats.buildings_missing_heights > 0:
         missing_items.append(f"{stats.buildings_missing_heights} building(s) lack explicit height or level tags")
     if terrain.status == "unavailable":
         missing_items.append(f"Terrain elevation unavailable ({terrain.detail})")
-    missing_items.append("3D mesh generation & GLB export (scheduled for Phase 4)")
 
     if stats.buildings_count == 0 and stats.roads_count == 0:
         quality_cat = "Incomplete (No OSM Buildings or Roads Found)"
@@ -370,7 +363,7 @@ async def _run_without_resources_acquisition(
             if terrain.status == "available"
             else f"Unavailable ({terrain.detail})"
         ),
-        image_source_coverage="Not acquired in Phase 2 (scheduled for later phase)",
+        image_source_coverage="Not acquired (procedural 3D materials)",
         missing_data=missing_items,
         processing_errors=[],
         overall_quality_category=quality_cat,
@@ -379,7 +372,7 @@ async def _run_without_resources_acquisition(
     store.update_job(
         job_id,
         status="completed",
-        current_stage="Stage 8: Dataset Summary Complete (2D Validated)",
+        current_stage="Stage 8: Dataset Summary Complete (Ready for 3D)",
         progress_percent=100,
         quality_report=report,
         log_entry=ProcessingLogEntry(
@@ -388,8 +381,125 @@ async def _run_without_resources_acquisition(
             level="info",
             message=(
                 f"Acquisition complete: {stats.buildings_count} buildings, {stats.roads_count} roads, "
-                f"{persisted_count} features persisted to PostGIS."
+                f"{stats.pois_count} POIs, {persisted_count} features persisted to PostGIS."
             ),
         ),
+        completed=True,
+    )
+
+
+async def execute_3d_generation_job(
+    store: JobStore,
+    generation_job_id: str,
+    dataset_job_id: str,
+    step_delay: float = 0.02,
+    *,
+    settings: Optional[Settings] = None,
+) -> None:
+    """Execute the 10-stage Phase 3 Automated 3D Generation Pipeline for an existing validated dataset."""
+    cfg = settings or get_settings()
+    await asyncio.sleep(step_delay)
+
+    dataset = store.get_dataset(dataset_job_id)
+    if dataset is None:
+        _fail_job(
+            store,
+            generation_job_id,
+            "Stage 1: Dataset Loading",
+            "dataset_loading",
+            10,
+            f"Validated geographic dataset for job '{dataset_job_id}' was not found.",
+        )
+        return
+
+    gen_job = store.get_job(generation_job_id)
+    project_id = gen_job.project_id if gen_job else generation_job_id
+
+    store.update_job(
+        generation_job_id,
+        status="running",
+        current_stage="Stage 1: Dataset Loading",
+        progress_percent=5,
+        pipeline_implemented=True,
+    )
+
+    def _on_progress(stage_key: str, pct: int, label: str, msg: str) -> None:
+        store.update_job(
+            generation_job_id,
+            status="running",
+            current_stage=label,
+            progress_percent=pct,
+            log_entry=ProcessingLogEntry(
+                timestamp=utc_now(),
+                stage=stage_key,
+                level="info",
+                message=msg,
+            ),
+        )
+
+    try:
+        manifest = await asyncio.to_thread(
+            run_3d_generation_pipeline,
+            dataset=dataset,
+            project_id=project_id,
+            dataset_job_id=dataset_job_id,
+            generation_job_id=generation_job_id,
+            settings=cfg,
+            on_progress=_on_progress,
+        )
+    except Exception as exc:
+        _fail_job(
+            store,
+            generation_job_id,
+            "3D Generation Pipeline",
+            "generation_error",
+            50,
+            f"3D generation failed: {exc}",
+        )
+        return
+
+    store.set_manifest(generation_job_id, manifest)
+
+    missing_items = []
+    if manifest.provenance_summary.get("buildings_estimated_fallback_heights", 0) > 0:
+        missing_items.append(
+            f"{manifest.provenance_summary['buildings_estimated_fallback_heights']} building(s) used "
+            f"fallback height ({cfg.default_building_height_m}m)"
+        )
+    if not manifest.terrain_info.terrain_derived:
+        missing_items.append(f"Flat-ground fallback used ({manifest.terrain_info.fallback_reason})")
+
+    report = QualityReport(
+        buildings_detected=manifest.building_count,
+        buildings_with_known_heights=manifest.provenance_summary.get("buildings_source_verified_heights", 0),
+        buildings_with_estimated_heights=(
+            manifest.provenance_summary.get("buildings_estimated_level_heights", 0)
+            + manifest.provenance_summary.get("buildings_estimated_fallback_heights", 0)
+        ),
+        road_coverage=f"{manifest.road_count} roads, {manifest.path_count} pedestrian paths",
+        terrain_source_and_resolution=(
+            f"{manifest.terrain_info.source_name} ({manifest.terrain_info.resolution_m}m)"
+            if manifest.terrain_info.terrain_derived
+            else manifest.terrain_info.source_name
+        ),
+        image_source_coverage="Procedural architectural facades & schematic trees (approximate_visual)",
+        missing_data=missing_items,
+        processing_errors=manifest.warnings[:20],
+        overall_quality_category=(
+            "3D Generated (DEM + Procedural Facades + Mixed Height Provenance)"
+            if manifest.terrain_info.terrain_derived
+            else "3D Generated (Flat-Ground Fallback + Procedural Facades)"
+        ),
+    )
+
+    store.update_job(
+        generation_job_id,
+        status="completed",
+        current_stage="Stage 10: 3D Generation Complete",
+        progress_percent=100,
+        pipeline_implemented=True,
+        model_url=manifest.model_url,
+        quality_report=report,
+        generation_manifest=manifest.model_dump(),
         completed=True,
     )

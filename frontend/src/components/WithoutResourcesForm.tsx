@@ -124,7 +124,7 @@ export function WithoutResourcesForm({ onSubmit, submitting }: Props) {
           minLength={2}
           value={projectName}
           onChange={(e) => setProjectName(e.target.value)}
-          placeholder="e.g., Downtown District Twin"
+          placeholder="e.g., Horniman Circle Locality Twin"
           className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
         />
       </div>
@@ -197,7 +197,7 @@ export function WithoutResourcesForm({ onSubmit, submitting }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-medium text-cyan-300">
               <MapPin className="h-4 w-4" />
-              <span>Boundary Preview & Confirmation (EPSG:4326)</span>
+              <span>Locality Boundary Preview & Confirmation (EPSG:4326)</span>
             </div>
             {aoiValidation && (
               <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] text-emerald-300">
@@ -248,7 +248,7 @@ export function WithoutResourcesForm({ onSubmit, submitting }: Props) {
               />
               <CheckCircle2 className="h-4 w-4 text-emerald-400" />
               <span>
-                I confirm this {aoiValidation.area_km2.toFixed(4)} km² area for OSM, terrain, and PostGIS acquisition.
+                I confirm this {aoiValidation.area_km2.toFixed(4)} km² locality area for OSM, terrain, and 3D acquisition.
               </span>
             </label>
           )}

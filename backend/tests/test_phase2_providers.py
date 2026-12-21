@@ -60,9 +60,11 @@ def test_successful_geocoding_and_redis_cache() -> None:
     assert first.cached is False
     assert first.ambiguous is False
     assert len(first.candidates) == 1
-    assert first.candidates[0].bbox == [72.8322, 18.9308, 72.8342, 18.9328]
+    # Locality expansion ensures at least ~500m x 500m extent
+    b = first.candidates[0].bbox
+    assert (b[2] - b[0]) >= 0.004
+    assert (b[3] - b[1]) >= 0.004
 
-    # Second call must hit cache without calling HTTP client again
     second = provider.search("Horniman Circle Mumbai")
     assert second.cached is True
     assert mock_http.get.call_count == 1
@@ -114,7 +116,6 @@ def test_osm_building_road_missing_heights_and_deduplication() -> None:
                 {"lat": 18.9315, "lon": 72.8320},
             ],
         },
-        # Duplicate of 1001
         {
             "type": "way",
             "id": 1001,
@@ -125,7 +126,6 @@ def test_osm_building_road_missing_heights_and_deduplication() -> None:
                 {"lat": 18.9315, "lon": 72.8325},
             ],
         },
-        # Missing height & levels
         {
             "type": "way",
             "id": 1002,
@@ -136,7 +136,6 @@ def test_osm_building_road_missing_heights_and_deduplication() -> None:
                 {"lat": 18.9323, "lon": 72.8323},
             ],
         },
-        # Vehicular road
         {
             "type": "way",
             "id": 2001,
@@ -146,7 +145,6 @@ def test_osm_building_road_missing_heights_and_deduplication() -> None:
                 {"lat": 18.9325, "lon": 72.8315},
             ],
         },
-        # Pedestrian path
         {
             "type": "way",
             "id": 2002,
@@ -165,7 +163,7 @@ def test_osm_building_road_missing_heights_and_deduplication() -> None:
         aoi_bbox=[72.831, 18.930, 72.833, 18.933],
         normalized_crs="EPSG:32643",
         osm_elements=deduped,
-        retrieved_at="2026-12-18T12:00:00Z",
+        retrieved_at="2026-12-21T00:00:00Z",
     )
     assert ds.validation_stats.buildings_count == 2
     assert ds.validation_stats.buildings_with_known_heights == 1
@@ -197,7 +195,6 @@ def test_overpass_timeout_and_retry() -> None:
     assert res.elements == []
     assert mock_http.post.call_count == 2
 
-    # Exhaust retries -> raises OverpassError
     mock_http2 = MagicMock(spec=httpx.Client)
     mock_http2.post.side_effect = httpx.TimeoutException("persistent timeout")
     provider2 = OverpassOSMProvider(Settings(provider_max_retries=1), FakeCache(), http_client=mock_http2)

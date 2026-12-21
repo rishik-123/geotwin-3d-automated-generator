@@ -1,5 +1,6 @@
 import type {
   AOIValidationResult,
+  GenerationManifest,
   GeocodingSearchResponse,
   HealthResponse,
   JobCreateRequest,
@@ -10,6 +11,13 @@ import type {
 } from "../types/api";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+
+export function resolveApiUrl(path: string): string {
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    return path;
+  }
+  return `${API_BASE}${path}`;
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -40,6 +48,12 @@ export const apiClient = {
     }),
   getJobDataset: (jobId: string) =>
     request<UnifiedGeographicDataset>(`/api/v1/jobs/${jobId}/dataset`),
+  generate3D: (datasetJobId: string) =>
+    request<JobResponse>(`/api/v1/jobs/${datasetJobId}/generate-3d`, {
+      method: "POST",
+    }),
+  getJobManifest: (jobId: string) =>
+    request<GenerationManifest>(`/api/v1/jobs/${jobId}/manifest`),
   geocode: (query: string, limit = 5) =>
     request<GeocodingSearchResponse>(
       `/api/v1/geo/geocode?q=${encodeURIComponent(query)}&limit=${limit}`

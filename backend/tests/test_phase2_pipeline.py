@@ -16,7 +16,7 @@ def _sample_osm_result() -> OSMRawResult:
     return OSMRawResult(
         bbox=[72.832, 18.931, 72.834, 18.933],
         cached=False,
-        retrieved_at="2026-12-18T12:00:00Z",
+        retrieved_at="2026-12-21T00:00:00Z",
         elements=[
             {
                 "type": "way",
@@ -64,7 +64,7 @@ def test_phase2_job_completes_when_all_mandatory_stages_succeed() -> None:
         source_name="Copernicus DEM GLO-90",
         licence="Copernicus",
         resolution_m=90.0,
-        acquisition_date="2026-12-18T12:00:00Z",
+        acquisition_date="2026-12-21T00:00:00Z",
         coverage_bbox=[72.832, 18.931, 72.834, 18.933],
         min_elevation_m=5.0,
         max_elevation_m=12.0,
@@ -119,7 +119,7 @@ def test_phase2_job_fails_if_postgis_persistence_fails() -> None:
     mock_elev.acquire_terrain.return_value = TerrainMetadata(
         source_name="Copernicus DEM GLO-90",
         licence="Copernicus",
-        acquisition_date="2026-12-18T12:00:00Z",
+        acquisition_date="2026-12-21T00:00:00Z",
         coverage_bbox=[72.832, 18.931, 72.834, 18.933],
         status="unavailable",
         detail="unavailable",
@@ -153,7 +153,7 @@ def test_postgis_repository_executes_spatial_inserts() -> None:
         aoi_bbox=[72.832, 18.931, 72.834, 18.933],
         normalized_crs="EPSG:32643",
         osm_elements=_sample_osm_result().elements,
-        retrieved_at="2026-12-18T12:00:00Z",
+        retrieved_at="2026-12-21T00:00:00Z",
     )
     mock_conn = MagicMock()
     mock_engine = MagicMock()

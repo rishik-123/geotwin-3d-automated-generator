@@ -1,4 +1,4 @@
-"""OpenStreetMap Overpass API provider adapter with caching, retries, and deduplication."""
+"""OpenStreetMap Overpass API provider adapter with caching, mirror failover, and deduplication."""
 
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
@@ -8,7 +8,7 @@ import time
 from typing import Any, Optional
 
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.core.config import Settings
 from app.services.cache_service import CacheService
@@ -64,7 +64,7 @@ def parse_levels(raw_levels: Any) -> Optional[float]:
 
 
 def build_overpass_query(bbox: list[float], timeout_seconds: int = 25) -> str:
-    """Build Overpass QL query for buildings, roads/paths, water, and parks/open spaces."""
+    """Build Overpass QL query for full locality: buildings, roads/paths, water, parks, POIs, and trees."""
     min_lon, min_lat, max_lon, max_lat = bbox
     bbox_str = f"{min_lat},{min_lon},{max_lat},{max_lon}"
     return (
@@ -77,6 +77,11 @@ def build_overpass_query(bbox: list[float], timeout_seconds: int = 25) -> str:
         f'  way["leisure"="park"]({bbox_str});\n'
         f'  way["landuse"="park"]({bbox_str});\n'
         f'  way["landuse"="grass"]({bbox_str});\n'
+        f'  node["amenity"="hospital"]({bbox_str});\n'
+        f'  node["amenity"="clinic"]({bbox_str});\n'
+        f'  node["amenity"="place_of_worship"]({bbox_str});\n'
+        f'  node["amenity"="school"]({bbox_str});\n'
+        f'  node["natural"="tree"]({bbox_str});\n'
         f");\n"
         f"out geom;\n"
     )
@@ -100,7 +105,7 @@ def deduplicate_osm_elements(elements: list[dict[str, Any]]) -> list[dict[str, A
 
 
 class OverpassOSMProvider(OSMProvider):
-    """Overpass API adapter with timeout, exponential backoff retry, rate limiting, and Redis cache."""
+    """Overpass API adapter with timeout, backoff retry, mirror failover, rate limiting, and Redis cache."""
 
     def __init__(
         self,
@@ -114,7 +119,7 @@ class OverpassOSMProvider(OSMProvider):
 
     def fetch_area_features(self, bbox: list[float]) -> OSMRawResult:
         rounded_bbox = [round(c, 6) for c in bbox]
-        cache_key = f"geotwin:overpass:{hashlib.sha256(str(rounded_bbox).encode()).hexdigest()}"
+        cache_key = f"geotwin:overpass:v2:{hashlib.sha256(str(rounded_bbox).encode()).hexdigest()}"
         cached_payload = self._cache.get_json(cache_key)
         if cached_payload is not None:
             return OSMRawResult(
@@ -182,10 +187,10 @@ class OverpassOSMProvider(OSMProvider):
                     )
                 except (httpx.TimeoutException, httpx.HTTPError, OverpassError, ValueError) as exc:
                     last_exc = exc
-                    if len(endpoints) > 1 and (
-                        isinstance(exc, httpx.TimeoutException)
-                        or any(code in str(exc) for code in ("502", "503", "504", "non-JSON"))
-                    ):
+                    if attempt < 1 and len(endpoints) > 1:
+                        time.sleep(0.75)
+                        continue
+                    if len(endpoints) > 1:
                         break
                     if attempt < self._settings.provider_max_retries:
                         time.sleep(0.75 * (2**attempt))

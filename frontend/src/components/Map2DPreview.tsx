@@ -46,7 +46,6 @@ export function Map2DPreview({ bbox, dataset, heightClass = "h-[360px]" }: Props
     const [minLon, minLat, maxLon, maxLat] = bbox;
     const bounds = L.latLngBounds([minLat, minLon], [maxLat, maxLon]);
 
-    // AOI Boundary Rectangle
     L.rectangle(bounds, {
       color: "#06b6d4",
       weight: 2,
@@ -56,7 +55,6 @@ export function Map2DPreview({ bbox, dataset, heightClass = "h-[360px]" }: Props
     }).addTo(group);
 
     if (dataset) {
-      // Open spaces & water
       if (dataset.open_spaces.features.length > 0) {
         L.geoJSON(dataset.open_spaces as unknown as GeoJSON.GeoJsonObject, {
           style: (feature) => {
@@ -77,7 +75,6 @@ export function Map2DPreview({ bbox, dataset, heightClass = "h-[360px]" }: Props
         }).addTo(group);
       }
 
-      // Roads & pedestrian paths
       if (dataset.roads.features.length > 0) {
         L.geoJSON(dataset.roads as unknown as GeoJSON.GeoJsonObject, {
           style: (feature) => {
@@ -98,7 +95,6 @@ export function Map2DPreview({ bbox, dataset, heightClass = "h-[360px]" }: Props
         }).addTo(group);
       }
 
-      // Buildings
       if (dataset.buildings.features.length > 0) {
         L.geoJSON(dataset.buildings as unknown as GeoJSON.GeoJsonObject, {
           style: (feature) => {

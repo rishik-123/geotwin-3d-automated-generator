@@ -1,4 +1,4 @@
-"""In-memory thread-safe store for Phase 1 projects and generation jobs."""
+"""In-memory thread-safe store for projects, generation jobs, datasets, and 3D manifests."""
 
 from datetime import datetime, timezone
 from threading import Lock
@@ -14,7 +14,7 @@ def utc_now() -> datetime:
 
 
 class JobStore:
-    """Thread-safe repository for projects and generation jobs."""
+    """Thread-safe repository for projects, jobs, datasets, and 3D manifests."""
 
     def __init__(self) -> None:
         self._lock = Lock()
@@ -22,6 +22,9 @@ class JobStore:
         self._jobs: dict[str, JobResponse] = {}
         self._job_requests: dict[str, JobCreateRequest] = {}
         self._datasets: dict[str, Any] = {}
+
+        self._manifests: dict[str, Any] = {}
+
 
     def create_project(self, payload: ProjectCreate) -> ProjectSummary:
         now = utc_now()
@@ -112,8 +115,11 @@ class JobStore:
         status: Optional[JobStatus] = None,
         current_stage: Optional[str] = None,
         progress_percent: Optional[int] = None,
+        pipeline_implemented: Optional[bool] = None,
+        model_url: Optional[str] = None,
         error_message: Optional[str] = None,
         quality_report: Optional[QualityReport] = None,
+        generation_manifest: Optional[dict[str, Any]] = None,
         log_entry: Optional[ProcessingLogEntry] = None,
         completed: bool = False,
     ) -> Optional[JobResponse]:
@@ -132,8 +138,15 @@ class JobStore:
                     "status": status if status is not None else job.status,
                     "current_stage": current_stage if current_stage is not None else job.current_stage,
                     "progress_percent": progress_percent if progress_percent is not None else job.progress_percent,
+                    "pipeline_implemented": (
+                        pipeline_implemented if pipeline_implemented is not None else job.pipeline_implemented
+                    ),
+                    "model_url": model_url if model_url is not None else job.model_url,
                     "error_message": error_message if error_message is not None else job.error_message,
                     "quality_report": quality_report if quality_report is not None else job.quality_report,
+                    "generation_manifest": (
+                        generation_manifest if generation_manifest is not None else job.generation_manifest
+                    ),
                     "logs": logs,
                     "updated_at": now,
                     "completed_at": now if completed else job.completed_at,
@@ -158,6 +171,46 @@ class JobStore:
     def get_dataset(self, job_id: str) -> Optional[Any]:
         with self._lock:
             return self._datasets.get(job_id)
+
+    def set_manifest(self, job_id: str, manifest: Any) -> None:
+        with self._lock:
+            self._manifests[job_id] = manifest
+
+    def get_manifest(self, job_id: str) -> Optional[Any]:
+        with self._lock:
+            return self._manifests.get(job_id)
+
+    def create_3d_generation_job(self, dataset_job: JobResponse) -> JobResponse:
+        now = utc_now()
+        job_id = str(uuid.uuid4())
+        initial_log = ProcessingLogEntry(
+            timestamp=now,
+            stage="queue",
+            level="info",
+            message=f"3D generation job queued for dataset '{dataset_job.id}' ({dataset_job.project_name}).",
+        )
+        job = JobResponse(
+            id=job_id,
+            project_id=dataset_job.project_id,
+            project_name=f"{dataset_job.project_name} (3D)",
+            mode=dataset_job.mode,
+            status="queued",
+            current_stage="Queued for 3D generation",
+            progress_percent=0,
+            pipeline_implemented=True,
+            model_url=None,
+            logs=[initial_log],
+            created_at=now,
+            updated_at=now,
+        )
+        with self._lock:
+            self._jobs[job_id] = job
+            proj = self._projects.get(dataset_job.project_id)
+            if proj:
+                self._projects[dataset_job.project_id] = proj.model_copy(
+                    update={"latest_job_id": job_id, "latest_job_status": "queued", "updated_at": now}
+                )
+        return job
 
     def get_job_request(self, job_id: str) -> Optional[JobCreateRequest]:
         with self._lock:
@@ -200,6 +253,7 @@ class JobStore:
             self._jobs.clear()
             self._job_requests.clear()
             self._datasets.clear()
+            self._manifests.clear()
 
 
 job_store = JobStore()

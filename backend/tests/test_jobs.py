@@ -38,7 +38,7 @@ def test_create_with_resources_job_lifecycle(client: TestClient) -> None:
     assert final_data["status"] == "completed"
     assert final_data["progress_percent"] == 100
     assert final_data["model_url"] is None
-    assert final_data["quality_report"]["overall_quality_category"] == "Mode A Validated (Ingestion Pending Phase 3)"
+    assert final_data["quality_report"]["overall_quality_category"] == "Mode A Validated"
     assert len(final_data["logs"]) >= 2
 
     projects_res = client.get("/api/v1/projects")

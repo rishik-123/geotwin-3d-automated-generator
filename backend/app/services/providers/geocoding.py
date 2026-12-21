@@ -45,15 +45,29 @@ class GeocodingProvider(ABC):
         raise NotImplementedError
 
 
+def _ensure_locality_bbox(bbox: list[float], min_half_span_deg: float = 0.0022) -> list[float]:
+    """Ensure the geocoded bounding box covers at least a ~500m x 500m locality around the center."""
+    min_lon, min_lat, max_lon, max_lat = bbox
+    half_lon = max((max_lon - min_lon) / 2.0, min_half_span_deg)
+    half_lat = max((max_lat - min_lat) / 2.0, min_half_span_deg)
+    c_lon = (min_lon + max_lon) / 2.0
+    c_lat = (min_lat + max_lat) / 2.0
+    return [
+        round(c_lon - half_lon, 6),
+        round(c_lat - half_lat, 6),
+        round(c_lon + half_lon, 6),
+        round(c_lat + half_lat, 6),
+    ]
+
+
 def _nominatim_bbox_to_wgs84(raw_bbox: Optional[list[str]], lat: float, lon: float) -> list[float]:
     """Convert Nominatim [south, north, west, east] to [minLon, minLat, maxLon, maxLat]."""
     if raw_bbox and len(raw_bbox) == 4:
         south, north, west, east = (float(x) for x in raw_bbox)
         if west < east and south < north:
-            return [west, south, east, north]
-    # Fallback small point buffer (~250m) if provider omitted boundingbox
-    delta = 0.0025
-    return [lon - delta, lat - delta, lon + delta, lat + delta]
+            return _ensure_locality_bbox([west, south, east, north])
+    delta = 0.0022
+    return [round(lon - delta, 6), round(lat - delta, 6), round(lon + delta, 6), round(lat + delta, 6)]
 
 
 class NominatimGeocodingProvider(GeocodingProvider):
@@ -74,7 +88,7 @@ class NominatimGeocodingProvider(GeocodingProvider):
         if len(cleaned) < 2:
             raise GeocodingError("Location query must be at least 2 characters.")
 
-        cache_key = f"geotwin:geocode:nominatim:{hashlib.sha256(f'{cleaned.lower()}:{limit}'.encode()).hexdigest()}"
+        cache_key = f"geotwin:geocode:nominatim:v2:{hashlib.sha256(f'{cleaned.lower()}:{limit}'.encode()).hexdigest()}"
         cached_data = self._cache.get_json(cache_key)
         if cached_data is not None:
             candidates = [GeocodingCandidate(**c) for c in cached_data]
@@ -181,7 +195,7 @@ class GraphHopperGeocodingProvider(GeocodingProvider):
         if len(cleaned) < 2:
             raise GeocodingError("Location query must be at least 2 characters.")
 
-        cache_key = f"geotwin:geocode:graphhopper:{hashlib.sha256(f'{cleaned.lower()}:{limit}'.encode()).hexdigest()}"
+        cache_key = f"geotwin:geocode:graphhopper:v2:{hashlib.sha256(f'{cleaned.lower()}:{limit}'.encode()).hexdigest()}"
         cached_data = self._cache.get_json(cache_key)
         if cached_data is not None:
             candidates = [GeocodingCandidate(**c) for c in cached_data]
@@ -217,9 +231,9 @@ class GraphHopperGeocodingProvider(GeocodingProvider):
                 lon = float(pt["lng"])
                 extent = hit.get("extent")
                 if extent and len(extent) == 4:
-                    bbox = [float(extent[0]), float(extent[1]), float(extent[2]), float(extent[3])]
+                    bbox = _ensure_locality_bbox([float(extent[0]), float(extent[1]), float(extent[2]), float(extent[3])])
                 else:
-                    bbox = [lon - 0.0025, lat - 0.0025, lon + 0.0025, lat + 0.0025]
+                    bbox = _ensure_locality_bbox([lon - 0.0032, lat - 0.0032, lon + 0.0032, lat + 0.0032])
                 label_parts = [hit.get("name"), hit.get("city"), hit.get("country")]
                 display = ", ".join(str(p) for p in label_parts if p) or cleaned
                 candidates.append(

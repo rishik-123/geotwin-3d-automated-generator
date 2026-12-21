@@ -1,6 +1,5 @@
 """Unified geographic data model with Shapely & GeoPandas validation."""
 
-from datetime import datetime, timezone
 from typing import Any, Optional
 
 import geopandas as gpd
@@ -29,6 +28,8 @@ class ValidationStats(BaseModel):
     total_road_length_m: float = 0.0
     water_count: int = 0
     parks_count: int = 0
+    pois_count: int = 0
+    trees_count: int = 0
     geometries_repaired: int = 0
     geometries_dropped: int = 0
 
@@ -40,6 +41,7 @@ class UnifiedGeographicDataset(BaseModel):
     buildings: dict[str, Any] = Field(default_factory=lambda: {"type": "FeatureCollection", "features": []})
     roads: dict[str, Any] = Field(default_factory=lambda: {"type": "FeatureCollection", "features": []})
     open_spaces: dict[str, Any] = Field(default_factory=lambda: {"type": "FeatureCollection", "features": []})
+    pois: dict[str, Any] = Field(default_factory=lambda: {"type": "FeatureCollection", "features": []})
     terrain: Optional[TerrainMetadata] = None
     validation_stats: ValidationStats = Field(default_factory=ValidationStats)
 
@@ -141,6 +143,7 @@ def build_unified_dataset(
     building_features: list[dict[str, Any]] = []
     road_features: list[dict[str, Any]] = []
     open_space_features: list[dict[str, Any]] = []
+    poi_features: list[dict[str, Any]] = []
 
     provenance_base = {
         "source_provider": "osm_overpass",
@@ -175,7 +178,7 @@ def build_unified_dataset(
                 stats.buildings_with_known_heights += 1
             elif levels is not None:
                 height_source = "estimated"
-                effective_h = round(levels * 3.0, 2)
+                effective_h = round(levels * 3.2, 2)
                 stats.buildings_with_estimated_heights += 1
             else:
                 height_source = "missing"
@@ -191,6 +194,11 @@ def build_unified_dataset(
                         "osm_id": osm_ref,
                         "name": tags.get("name"),
                         "category": tags.get("building"),
+                        "amenity": tags.get("amenity"),
+                        "religion": tags.get("religion"),
+                        "healthcare": tags.get("healthcare"),
+                        "historic": tags.get("historic"),
+                        "tourism": tags.get("tourism"),
                         "height_m": effective_h,
                         "levels": levels,
                         "height_source": height_source,
@@ -273,6 +281,44 @@ def build_unified_dataset(
                             },
                         }
                     )
+            continue
+
+        # 4. Point POIs & Trees
+        if el.get("type") == "node" and "lon" in el and "lat" in el:
+            lon_v = float(el["lon"])
+            lat_v = float(el["lat"])
+            if tags.get("natural") == "tree":
+                stats.trees_count += 1
+                poi_features.append(
+                    {
+                        "type": "Feature",
+                        "geometry": {"type": "Point", "coordinates": [lon_v, lat_v]},
+                        "properties": {
+                            "feature_layer": "tree",
+                            "osm_id": osm_ref,
+                            "name": tags.get("name"),
+                            "category": "tree",
+                            "provenance": provenance_base,
+                        },
+                    }
+                )
+            elif any(k in tags for k in ("amenity", "historic", "tourism")):
+                poi_cat = tags.get("amenity") or tags.get("historic") or tags.get("tourism") or "poi"
+                stats.pois_count += 1
+                poi_features.append(
+                    {
+                        "type": "Feature",
+                        "geometry": {"type": "Point", "coordinates": [lon_v, lat_v]},
+                        "properties": {
+                            "feature_layer": "poi",
+                            "osm_id": osm_ref,
+                            "name": tags.get("name"),
+                            "category": poi_cat,
+                            "religion": tags.get("religion"),
+                            "provenance": provenance_base,
+                        },
+                    }
+                )
 
     building_features = _compute_metric_measures(building_features, normalized_crs, "area")
     road_features = _compute_metric_measures(road_features, normalized_crs, "length")
@@ -291,6 +337,7 @@ def build_unified_dataset(
         buildings={"type": "FeatureCollection", "features": building_features},
         roads={"type": "FeatureCollection", "features": road_features},
         open_spaces={"type": "FeatureCollection", "features": open_space_features},
+        pois={"type": "FeatureCollection", "features": poi_features},
         terrain=terrain,
         validation_stats=stats,
     )

@@ -25,6 +25,7 @@ class TerrainMetadata(BaseModel):
     max_elevation_m: Optional[float] = None
     mean_elevation_m: Optional[float] = None
     sample_count: int = 0
+    grid_elevations: Optional[list[list[float]]] = None
     status: Literal["available", "unavailable"]
     detail: str
 
@@ -62,7 +63,7 @@ class RasterioGeoTIFFProvider(ElevationProvider):
                         detail="AOI does not overlap valid pixels in the configured GeoTIFF DEM.",
                     )
 
-                res_x, res_y = src.res
+                res_x, _ = src.res
                 approx_res_m = round(abs(float(res_x)) * 111_320.0, 2) if (src.crs and src.crs.is_geographic) else float(abs(res_x))
                 return TerrainMetadata(
                     source_name="Copernicus DEM GeoTIFF (Rasterio)",
@@ -147,6 +148,13 @@ class OpenMeteoCopernicusDEMProvider(ElevationProvider):
                     detail="Elevation provider returned no valid samples.",
                 )
 
+            grid_matrix: Optional[list[list[float]]] = None
+            if len(elevations) == grid_n * grid_n and all(v is not None for v in elevations):
+                grid_matrix = [
+                    [round(float(elevations[r * grid_n + c]), 2) for c in range(grid_n)]
+                    for r in range(grid_n)
+                ]
+
             meta = TerrainMetadata(
                 source_name="Copernicus DEM GLO-90 (Open-Meteo)",
                 licence="Copernicus Data Licence / CC-BY 4.0",
@@ -158,13 +166,13 @@ class OpenMeteoCopernicusDEMProvider(ElevationProvider):
                 max_elevation_m=round(max(valid), 2),
                 mean_elevation_m=round(sum(valid) / len(valid), 2),
                 sample_count=len(valid),
+                grid_elevations=grid_matrix,
                 status="available",
                 detail=f"Sampled {len(valid)} grid points at 90m resolution.",
             )
             self._cache.set_json(cache_key, meta.model_dump())
             return meta
         except Exception as exc:
-            # Never invent terrain measurements when unavailable
             return TerrainMetadata(
                 source_name="Copernicus DEM GLO-90 (Open-Meteo)",
                 licence="Copernicus Data Licence / CC-BY 4.0",
