@@ -18,13 +18,18 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://geotwin:geotwin_dev_password@localhost:5432/geotwin_db"
     redis_url: str = "redis://localhost:6379/0"
 
-    s3_endpoint_url: str = "http://localhost:9000"
+    s3_endpoint_url: str = "http://127.0.0.1:9000"
     s3_access_key: Optional[str] = None
     s3_secret_key: Optional[str] = None
     s3_bucket_name: str = "geotwin-assets"
     s3_region: str = "us-east-1"
+    s3_addressing_style: str = "path"
+    s3_multipart_threshold_bytes: int = 8 * 1024 * 1024
+    storage_primary_backend: str = "rustfs"
+    storage_allow_local_fallback: bool = False
     local_models_dir: str = "data/models"
     local_resources_dir: str = "data/resources"
+    local_temp_dir: str = "data/tmp"
     max_resource_file_bytes: int = 50 * 1024 * 1024
 
     # External Provider Settings (never expose secrets to frontend)
