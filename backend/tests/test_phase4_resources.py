@@ -196,7 +196,21 @@ def test_image_processor_and_feature_matching() -> None:
 
 
 def test_end_to_end_mode_a_resources_to_glb(client: TestClient) -> None:
+    from unittest.mock import patch
+    from app.core.config import get_settings
+
     resource_service.clear()
+    # Use local fallback in mocked API unit test so it runs offline even without RustFS
+    test_cfg = get_settings().model_copy(
+        update={"storage_primary_backend": "local", "storage_allow_local_fallback": True}
+    )
+    with patch("app.api.routes_resources.get_settings", return_value=test_cfg), patch(
+        "app.services.worker.get_settings", return_value=test_cfg
+    ), patch("app.api.routes_jobs.get_settings", return_value=test_cfg):
+        _run_mode_a_e2e_assertions(client)
+
+
+def _run_mode_a_e2e_assertions(client: TestClient) -> None:
 
     # 1. Create session
     s_res = client.post("/api/v1/resources/sessions", json={"project_name": "E2E Mode A Twin"})

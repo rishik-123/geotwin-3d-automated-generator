@@ -305,10 +305,22 @@ def test_api_3d_generation_endpoints_success_and_missing_dataset(client: TestCli
     job_store.update_job(ds_job.id, status="completed", progress_percent=100, completed=True)
     job_store.set_dataset(ds_job.id, _fixture_dataset(with_dem=True))
 
-    with patch("app.services.storage_service.Path.write_bytes"), patch(
+    with patch("app.services.storage_service.StorageService.upload_file") as mock_up, patch(
         "app.services.storage_service.StorageService.load_glb",
         return_value=b"glTF\x02\x00\x00\x00mocked-glb",
     ):
+        from datetime import datetime, timezone
+        from app.services.storage_service import StoredObjectMetadata
+
+        mock_up.return_value = StoredObjectMetadata(
+            bucket="geotwin-assets",
+            object_key=f"models/mock/scene.glb",
+            storage_backend="rustfs",
+            size_bytes=18,
+            content_type="model/gltf-binary",
+            sha256="deadbeef",
+            uploaded_at=datetime.now(timezone.utc),
+        )
         gen_res = client.post(f"/api/v1/jobs/{ds_job.id}/generate-3d")
         assert gen_res.status_code == 202
         gen_id = gen_res.json()["id"]
