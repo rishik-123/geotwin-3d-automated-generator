@@ -91,31 +91,34 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
         applyLayerVisibility(gltf.scene, visibility);
         setSceneObj(gltf.scene);
 
-        // Auto-frame camera smoothly at a comfortable neighbourhood overview distance
-        const box = new THREE.Box3().setFromObject(gltf.scene);
-        if (!box.isEmpty()) {
+        // Auto-frame aerial view directly over the actual 3D buildings (falling back to full scene)
+        const bBox = new THREE.Box3();
+        gltf.scene.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh && (obj.name || "").startsWith("building_")) {
+            bBox.expandByObject(obj);
+          }
+        });
+        const targetBox = !bBox.isEmpty() ? bBox : new THREE.Box3().setFromObject(gltf.scene);
+
+        if (!targetBox.isEmpty()) {
           const size = new THREE.Vector3();
           const center = new THREE.Vector3();
-          box.getSize(size);
-          box.getCenter(center);
-          const span = Math.max(size.x, size.z, 120);
-          // Cap initial camera distance so huge multi-km maps still open at an interactive, non-laggy zoom
-          const dist = Math.min(span * 0.45, 750);
+          targetBox.getSize(size);
+          targetBox.getCenter(center);
+
+          const span = Math.max(size.x, size.z, 150);
+          // True aerial 50-degree overview directly over the building cluster
+          const aerialDist = Math.min(Math.max(span * 0.42, 180), 650);
+          const aerialHeight = Math.min(Math.max(span * 0.48, 200), 700);
           const camPos: [number, number, number] = [
-            center.x + dist * 0.65,
-            Math.min(Math.max(dist * 0.55, 90), 420),
-            center.z + dist * 0.75,
+            center.x,
+            aerialHeight,
+            center.z + aerialDist,
           ];
           const tgt: [number, number, number] = [center.x, 0, center.z];
           setDefaultCamPos(camPos);
           setDefaultTarget(tgt);
-          setMaxDist(Math.max(span * 1.4, 3000));
-
-          if (controlsRef.current) {
-            controlsRef.current.object.position.set(...camPos);
-            controlsRef.current.target.set(...tgt);
-            controlsRef.current.update();
-          }
+          setMaxDist(Math.max(span * 1.6, 4000));
         }
         setLoadingPct(null);
       },
@@ -142,6 +145,15 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
       applyLayerVisibility(sceneObj, visibility);
     }
   }, [sceneObj, visibility]);
+
+  // Apply aerial camera framing whenever sceneObj or computed defaultCamPos changes
+  useEffect(() => {
+    if (sceneObj && controlsRef.current) {
+      controlsRef.current.object.position.set(...defaultCamPos);
+      controlsRef.current.target.set(...defaultTarget);
+      controlsRef.current.update();
+    }
+  }, [sceneObj, defaultCamPos, defaultTarget]);
 
   const toggleLayer = (key: keyof LayerVisibility) => {
     setVisibility((prev) => ({ ...prev, [key]: !prev[key] }));
