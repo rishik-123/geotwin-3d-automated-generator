@@ -27,11 +27,12 @@ import type {
 } from "./types/api";
 
 type Tab = "create" | "projects" | "status" | "map2d" | "quality" | "viewer";
-type CreateMode = "with_resources" | "without_resources";
+type CreateMode = "with_resources" | "without_resources" | "reconstruction";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>("create");
   const [createMode, setCreateMode] = useState<CreateMode>("with_resources");
+  const [reconViewerModel, setReconViewerModel] = useState<{ url: string; name: string } | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState(false);
   const [jobs, setJobs] = useState<JobResponse[]>([]);
@@ -229,6 +230,18 @@ export default function App() {
                 <Globe className="h-4 w-4" />
                 Mode B — Without Resources
               </button>
+              <button
+                type="button"
+                onClick={() => setCreateMode("reconstruction")}
+                className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition ${
+                  createMode === "reconstruction"
+                    ? "bg-cyan-600 text-white"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Box className="h-4 w-4" />
+                Phase 5 — LiDAR & Photogrammetry
+              </button>
             </div>
 
             {submitError && (
@@ -241,13 +254,21 @@ export default function App() {
               {createMode === "with_resources" ? (
                 <WithResourcesForm
                   onJobStarted={(genJob) => {
+                    setReconViewerModel(null);
                     setJobs((prev) => [genJob, ...prev]);
                     setSelectedJobId(genJob.id);
                     setActiveTab("status");
                   }}
                 />
-              ) : (
+              ) : createMode === "without_resources" ? (
                 <WithoutResourcesForm onSubmit={handleCreateJob} submitting={submitting} />
+              ) : (
+                <ReconstructionForm
+                  onOpenViewer={(url, name) => {
+                    setReconViewerModel({ url, name });
+                    setActiveTab("viewer");
+                  }}
+                />
               )}
             </div>
           </div>
@@ -365,10 +386,10 @@ export default function App() {
           <div className="space-y-4">
             <h2 className="text-xl font-bold text-white">3D Digital Twin Viewer</h2>
             <Viewer3DShell
-              modelUrl={selectedJob?.model_url}
-              projectName={selectedJob?.project_name}
-              manifest={selectedJob?.generation_manifest}
-              jobStatus={selectedJob?.status}
+              modelUrl={reconViewerModel?.url ?? selectedJob?.model_url}
+              projectName={reconViewerModel?.name ?? selectedJob?.project_name}
+              manifest={reconViewerModel ? null : selectedJob?.generation_manifest}
+              jobStatus={reconViewerModel ? "completed" : selectedJob?.status}
             />
           </div>
         )}
