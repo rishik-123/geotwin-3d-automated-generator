@@ -1,4 +1,4 @@
-"""Reusable PBR material and procedural architectural facade texture system."""
+"""Reusable PBR material and colourful procedural architectural facade texture system."""
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -19,7 +19,6 @@ def _make_facade_image(
     img = Image.new("RGB", (size, size), wall_rgb)
     draw = ImageDraw.Draw(img)
 
-    # Subtle horizontal floor ledges
     cols, rows = 4, 4
     cell_w = size // cols
     cell_h = size // rows
@@ -29,8 +28,7 @@ def _make_facade_image(
 
     for r in range(rows):
         y0 = r * cell_h
-        # Floor cornice line
-        draw.line([(0, y0), (size, y0)], fill=frame_rgb, width=2)
+        draw.line([(0, y0), (size, y0)], fill=frame_rgb, width=3)
         for c in range(cols):
             x0 = c * cell_w
             pad_x = 12
@@ -39,7 +37,6 @@ def _make_facade_image(
             wx0, wy0 = x0 + pad_x, y0 + pad_top
             wx1, wy1 = x0 + cell_w - pad_x, y0 + cell_h - pad_bot
 
-            # Window frame
             draw.rectangle([wx0 - 2, wy0 - 2, wx1 + 2, wy1 + 2], fill=frame_rgb)
             if arched:
                 arch_h = (wx1 - wx0) // 2
@@ -47,7 +44,6 @@ def _make_facade_image(
                 draw.rectangle([wx0, wy0 + arch_h, wx1, wy1], fill=window_rgb)
             else:
                 draw.rectangle([wx0, wy0, wx1, wy1], fill=window_rgb)
-                # Window mullion
                 mid_x = (wx0 + wx1) // 2
                 draw.line([(mid_x, wy0), (mid_x, wy1)], fill=frame_rgb, width=2)
 
@@ -55,136 +51,181 @@ def _make_facade_image(
 
 
 class MaterialService:
-    """Provides cached, reusable PBR materials (including procedural facade textures)."""
+    """Provides cached, reusable PBR materials (including vibrant procedural facade textures)."""
 
     def __init__(self) -> None:
         self._materials: dict[str, PBRMaterial] = {
-            "facade_residential": PBRMaterial(
-                name="facade_residential",
+            "facade_residential_1": PBRMaterial(
+                name="facade_residential_1",
                 baseColorTexture=_make_facade_image(
-                    wall_rgb=(234, 224, 206),
-                    window_rgb=(36, 48, 62),
-                    frame_rgb=(176, 165, 148),
-                    ground_rgb=(205, 194, 176),
+                    wall_rgb=(228, 174, 142),
+                    window_rgb=(32, 52, 68),
+                    frame_rgb=(178, 126, 98),
+                    ground_rgb=(194, 134, 102),
+                ),
+                metallicFactor=0.05,
+                roughnessFactor=0.76,
+            ),
+            "facade_residential_2": PBRMaterial(
+                name="facade_residential_2",
+                baseColorTexture=_make_facade_image(
+                    wall_rgb=(236, 204, 142),
+                    window_rgb=(34, 48, 72),
+                    frame_rgb=(186, 154, 98),
+                    ground_rgb=(204, 168, 108),
+                ),
+                metallicFactor=0.05,
+                roughnessFactor=0.76,
+            ),
+            "facade_residential_3": PBRMaterial(
+                name="facade_residential_3",
+                baseColorTexture=_make_facade_image(
+                    wall_rgb=(182, 212, 182),
+                    window_rgb=(34, 54, 48),
+                    frame_rgb=(132, 164, 134),
+                    ground_rgb=(146, 178, 148),
                 ),
                 metallicFactor=0.05,
                 roughnessFactor=0.78,
+            ),
+            "facade_residential_4": PBRMaterial(
+                name="facade_residential_4",
+                baseColorTexture=_make_facade_image(
+                    wall_rgb=(178, 204, 228),
+                    window_rgb=(26, 54, 86),
+                    frame_rgb=(128, 156, 184),
+                    ground_rgb=(142, 170, 198),
+                ),
+                metallicFactor=0.06,
+                roughnessFactor=0.74,
             ),
             "facade_commercial": PBRMaterial(
                 name="facade_commercial",
                 baseColorTexture=_make_facade_image(
-                    wall_rgb=(218, 226, 234),
-                    window_rgb=(32, 62, 88),
-                    frame_rgb=(140, 154, 168),
-                    ground_rgb=(180, 192, 204),
+                    wall_rgb=(148, 190, 222),
+                    window_rgb=(24, 72, 114),
+                    frame_rgb=(104, 142, 176),
+                    ground_rgb=(116, 154, 186),
                 ),
-                metallicFactor=0.15,
-                roughnessFactor=0.55,
+                metallicFactor=0.18,
+                roughnessFactor=0.50,
             ),
             "facade_hospital": PBRMaterial(
                 name="facade_hospital",
                 baseColorTexture=_make_facade_image(
-                    wall_rgb=(242, 246, 250),
-                    window_rgb=(42, 92, 118),
-                    frame_rgb=(185, 200, 214),
-                    ground_rgb=(218, 230, 240),
+                    wall_rgb=(234, 246, 250),
+                    window_rgb=(26, 108, 136),
+                    frame_rgb=(162, 198, 212),
+                    ground_rgb=(208, 76, 76),
                 ),
                 metallicFactor=0.1,
-                roughnessFactor=0.60,
+                roughnessFactor=0.58,
             ),
             "facade_religious": PBRMaterial(
                 name="facade_religious",
                 baseColorTexture=_make_facade_image(
-                    wall_rgb=(245, 235, 212),
-                    window_rgb=(40, 38, 34),
-                    frame_rgb=(196, 176, 138),
-                    ground_rgb=(225, 212, 184),
+                    wall_rgb=(246, 228, 180),
+                    window_rgb=(54, 40, 24),
+                    frame_rgb=(198, 166, 98),
+                    ground_rgb=(224, 198, 136),
                     arched=True,
                 ),
-                metallicFactor=0.05,
-                roughnessFactor=0.72,
+                metallicFactor=0.08,
+                roughnessFactor=0.68,
             ),
             "facade_heritage": PBRMaterial(
                 name="facade_heritage",
                 baseColorTexture=_make_facade_image(
-                    wall_rgb=(232, 212, 180),
-                    window_rgb=(44, 48, 52),
-                    frame_rgb=(180, 158, 126),
-                    ground_rgb=(208, 186, 152),
+                    wall_rgb=(222, 174, 116),
+                    window_rgb=(58, 38, 26),
+                    frame_rgb=(172, 128, 78),
+                    ground_rgb=(192, 142, 88),
                     arched=True,
                 ),
-                metallicFactor=0.04,
-                roughnessFactor=0.78,
-            ),
-            "building_roof": PBRMaterial(
-                name="building_roof",
-                baseColorFactor=[0.54, 0.52, 0.49, 1.0],
                 metallicFactor=0.05,
-                roughnessFactor=0.85,
+                roughnessFactor=0.76,
+            ),
+            "building_roof_slate": PBRMaterial(
+                name="building_roof_slate",
+                baseColorFactor=[0.38, 0.42, 0.48, 1.0],
+                metallicFactor=0.08,
+                roughnessFactor=0.84,
+            ),
+            "building_roof_terracotta": PBRMaterial(
+                name="building_roof_terracotta",
+                baseColorFactor=[0.68, 0.36, 0.28, 1.0],
+                metallicFactor=0.04,
+                roughnessFactor=0.84,
+            ),
+            "building_roof_warm": PBRMaterial(
+                name="building_roof_warm",
+                baseColorFactor=[0.58, 0.52, 0.44, 1.0],
+                metallicFactor=0.04,
+                roughnessFactor=0.86,
             ),
             "rooftop_detail": PBRMaterial(
                 name="rooftop_detail",
-                baseColorFactor=[0.28, 0.34, 0.42, 1.0],
+                baseColorFactor=[0.20, 0.42, 0.64, 1.0],
                 metallicFactor=0.2,
-                roughnessFactor=0.65,
+                roughnessFactor=0.62,
             ),
             "religious_dome": PBRMaterial(
                 name="religious_dome",
-                baseColorFactor=[0.95, 0.93, 0.88, 1.0],
-                metallicFactor=0.1,
-                roughnessFactor=0.50,
+                baseColorFactor=[0.92, 0.76, 0.32, 1.0],
+                metallicFactor=0.25,
+                roughnessFactor=0.42,
             ),
             "road_main": PBRMaterial(
                 name="road_main",
-                baseColorFactor=[0.26, 0.29, 0.33, 1.0],
+                baseColorFactor=[0.18, 0.21, 0.26, 1.0],
                 metallicFactor=0.0,
                 roughnessFactor=0.88,
             ),
             "road_residential": PBRMaterial(
                 name="road_residential",
-                baseColorFactor=[0.35, 0.38, 0.43, 1.0],
+                baseColorFactor=[0.28, 0.32, 0.38, 1.0],
                 metallicFactor=0.0,
                 roughnessFactor=0.90,
             ),
             "pedestrian_path": PBRMaterial(
                 name="pedestrian_path",
-                baseColorFactor=[0.74, 0.65, 0.52, 1.0],
+                baseColorFactor=[0.78, 0.56, 0.38, 1.0],
                 metallicFactor=0.0,
                 roughnessFactor=0.92,
             ),
             "terrain_dem": PBRMaterial(
                 name="terrain_dem",
-                baseColorFactor=[0.52, 0.46, 0.38, 1.0],
+                baseColorFactor=[0.56, 0.52, 0.38, 1.0],
                 metallicFactor=0.0,
                 roughnessFactor=0.96,
             ),
             "terrain_fallback": PBRMaterial(
                 name="terrain_fallback",
-                baseColorFactor=[0.48, 0.43, 0.36, 1.0],
+                baseColorFactor=[0.52, 0.48, 0.36, 1.0],
                 metallicFactor=0.0,
                 roughnessFactor=0.98,
             ),
             "water": PBRMaterial(
                 name="water",
-                baseColorFactor=[0.14, 0.48, 0.74, 1.0],
+                baseColorFactor=[0.10, 0.56, 0.84, 1.0],
                 metallicFactor=0.15,
                 roughnessFactor=0.22,
             ),
             "park_open_space": PBRMaterial(
                 name="park_open_space",
-                baseColorFactor=[0.34, 0.58, 0.34, 1.0],
+                baseColorFactor=[0.22, 0.62, 0.28, 1.0],
                 metallicFactor=0.0,
                 roughnessFactor=0.92,
             ),
             "tree_trunk": PBRMaterial(
                 name="tree_trunk",
-                baseColorFactor=[0.38, 0.26, 0.17, 1.0],
+                baseColorFactor=[0.42, 0.26, 0.14, 1.0],
                 metallicFactor=0.0,
                 roughnessFactor=0.95,
             ),
             "tree_canopy": PBRMaterial(
                 name="tree_canopy",
-                baseColorFactor=[0.24, 0.48, 0.22, 1.0],
+                baseColorFactor=[0.16, 0.54, 0.22, 1.0],
                 metallicFactor=0.0,
                 roughnessFactor=0.88,
             ),

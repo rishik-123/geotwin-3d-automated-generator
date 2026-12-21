@@ -36,8 +36,8 @@ class BuildingGenerationResult(BaseModel):
     nodes: list[GeneratedBuildingNode] = Field(default_factory=list)
 
 
-def _classify_building(props: dict[str, Any]) -> tuple[str, str]:
-    """Classify building into semantic_type and facade material key."""
+def _classify_building(props: dict[str, Any], idx: int) -> tuple[str, str, str]:
+    """Classify building into (semantic_type, facade_material_key, roof_material_key)."""
     amenity = str(props.get("amenity") or "").lower()
     cat = str(props.get("category") or "").lower()
     healthcare = str(props.get("healthcare") or "").lower()
@@ -45,16 +45,19 @@ def _classify_building(props: dict[str, Any]) -> tuple[str, str]:
     name = str(props.get("name") or "").lower()
 
     if amenity in ("hospital", "clinic") or healthcare or cat == "hospital" or "hospital" in name:
-        return "hospital", "facade_hospital"
+        return "hospital", "facade_hospital", "building_roof_slate"
     if amenity == "place_of_worship" or cat in ("mosque", "temple", "church", "cathedral", "chapel") or any(
         w in name for w in ("masjid", "mosque", "temple", "mandir", "church", "cathedral", "gurudwara")
     ):
-        return "religious", "facade_religious"
+        return "religious", "facade_religious", "building_roof_warm"
     if historic or cat in ("civic", "public", "government"):
-        return "heritage", "facade_heritage"
+        return "heritage", "facade_heritage", "building_roof_terracotta"
     if cat in ("commercial", "office", "retail", "hotel", "bank") or amenity in ("bank", "school", "college", "university"):
-        return "commercial", "facade_commercial"
-    return "residential", "facade_residential"
+        return "commercial", "facade_commercial", "building_roof_slate"
+
+    res_variants = ("facade_residential_1", "facade_residential_2", "facade_residential_3", "facade_residential_4")
+    roof_variants = ("building_roof_terracotta", "building_roof_slate", "building_roof_warm")
+    return "residential", res_variants[idx % len(res_variants)], roof_variants[idx % len(roof_variants)]
 
 
 def _build_textured_walls(poly: Polygon, ground_y: float, height_m: float) -> trimesh.Trimesh:
@@ -191,7 +194,7 @@ def generate_buildings(
             result.warnings.append(f"Skipped building '{osm_id}': unsupported geometry type {local_geom.geom_type}.")
             continue
 
-        semantic_type, facade_key = _classify_building(props)
+        semantic_type, facade_key, roof_key = _classify_building(props, idx)
 
         raw_height = props.get("height_m")
         raw_source = props.get("height_source", "missing")
@@ -223,7 +226,7 @@ def generate_buildings(
                 materials.apply_material(walls_mesh, facade_key, uv=wall_uvs)
 
                 roof_mesh = _build_flat_roof(poly, ground_y + height_m)
-                materials.apply_material(roof_mesh, "building_roof")
+                materials.apply_material(roof_mesh, roof_key)
 
                 suffix = "" if p_idx == 0 else f"_p{p_idx}"
                 meshes.append((f"{base_node_name}{suffix}_walls", walls_mesh))
