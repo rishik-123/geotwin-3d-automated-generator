@@ -22,7 +22,9 @@ class JobStore:
         self._jobs: dict[str, JobResponse] = {}
         self._job_requests: dict[str, JobCreateRequest] = {}
         self._datasets: dict[str, Any] = {}
+
         self._manifests: dict[str, Any] = {}
+
 
     def create_project(self, payload: ProjectCreate) -> ProjectSummary:
         now = utc_now()
