@@ -1,5 +1,6 @@
 import type {
   AOIValidationResult,
+  ConflictResolution,
   GenerationManifest,
   GeocodingSearchResponse,
   HealthResponse,
@@ -7,6 +8,8 @@ import type {
   JobResponse,
   ProjectSummary,
   ReadinessResponse,
+  ResourceRecord,
+  ResourceSessionResponse,
   UnifiedGeographicDataset,
 } from "../types/api";
 
@@ -62,5 +65,45 @@ export const apiClient = {
     request<AOIValidationResult>("/api/v1/geo/validate-aoi", {
       method: "POST",
       body: JSON.stringify({ bbox }),
+    }),
+  createResourceSession: (project_name: string) =>
+    request<ResourceSessionResponse>("/api/v1/resources/sessions", {
+      method: "POST",
+      body: JSON.stringify({ project_name }),
+    }),
+  uploadSessionFiles: async (sessionId: string, files: File[]): Promise<ResourceRecord[]> => {
+    const fd = new FormData();
+    files.forEach((f) => fd.append("files", f));
+    const res = await fetch(`${API_BASE}/api/v1/resources/sessions/${sessionId}/upload`, {
+      method: "POST",
+      body: fd,
+    });
+    if (!res.ok) {
+      throw new Error((await res.text()) || `HTTP ${res.status}`);
+    }
+    return res.json() as Promise<ResourceRecord[]>;
+  },
+  processResourceSession: (sessionId: string, pdf_pages: Record<string, number[]> = {}) =>
+    request<ResourceSessionResponse>(`/api/v1/resources/sessions/${sessionId}/process`, {
+      method: "POST",
+      body: JSON.stringify({ pdf_pages }),
+    }),
+  georeferenceResourceSession: (sessionId: string, target_bbox: [number, number, number, number]) =>
+    request<ResourceSessionResponse>(`/api/v1/resources/sessions/${sessionId}/georeference`, {
+      method: "POST",
+      body: JSON.stringify({ target_bbox }),
+    }),
+  integrateResourceSession: (
+    sessionId: string,
+    confirmed: boolean,
+    conflict_resolutions: Record<string, ConflictResolution>
+  ) =>
+    request<ResourceSessionResponse>(`/api/v1/resources/sessions/${sessionId}/integrate`, {
+      method: "POST",
+      body: JSON.stringify({ confirmed, conflict_resolutions }),
+    }),
+  generate3DFromSession: (sessionId: string) =>
+    request<JobResponse>(`/api/v1/resources/sessions/${sessionId}/generate-3d`, {
+      method: "POST",
     }),
 };

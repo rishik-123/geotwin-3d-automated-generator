@@ -238,7 +238,13 @@ export default function App() {
 
             <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-6">
               {createMode === "with_resources" ? (
-                <WithResourcesForm onSubmit={handleCreateJob} submitting={submitting} />
+                <WithResourcesForm
+                  onJobStarted={(genJob) => {
+                    setJobs((prev) => [genJob, ...prev]);
+                    setSelectedJobId(genJob.id);
+                    setActiveTab("status");
+                  }}
+                />
               ) : (
                 <WithoutResourcesForm onSubmit={handleCreateJob} submitting={submitting} />
               )}

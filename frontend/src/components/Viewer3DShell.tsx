@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { GizmoHelper, GizmoViewport, Html, OrbitControls } from "@react-three/drei";
 import { AlertTriangle, Box, Compass, Eye, EyeOff, Loader2, Minus, Plus, RotateCcw, Tag } from "lucide-react";
@@ -53,10 +53,15 @@ function labelBadgeClasses(category: string): string {
   }
 }
 
+const PRIORITY_CATEGORIES = new Set(["religious", "hospital", "park", "heritage"]);
+
 export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Props) {
   const [sceneObj, setSceneObj] = useState<THREE.Group | null>(null);
   const [loadingPct, setLoadingPct] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [defaultCamPos, setDefaultCamPos] = useState<[number, number, number]>([180, 130, 200]);
+  const [defaultTarget, setDefaultTarget] = useState<[number, number, number]>([0, 0, 0]);
+  const [maxDist, setMaxDist] = useState<number>(4000);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
 
   const [visibility, setVisibility] = useState<LayerVisibility>({
@@ -83,14 +88,38 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
       resolveApiUrl(modelUrl),
       (gltf) => {
         if (cancelled) return;
-        gltf.scene.traverse((obj) => {
-          if ((obj as THREE.Mesh).isMesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-          }
-        });
         applyLayerVisibility(gltf.scene, visibility);
         setSceneObj(gltf.scene);
+
+        // Auto-frame aerial view directly over the actual 3D buildings (falling back to full scene)
+        const bBox = new THREE.Box3();
+        gltf.scene.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh && (obj.name || "").startsWith("building_")) {
+            bBox.expandByObject(obj);
+          }
+        });
+        const targetBox = !bBox.isEmpty() ? bBox : new THREE.Box3().setFromObject(gltf.scene);
+
+        if (!targetBox.isEmpty()) {
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          targetBox.getSize(size);
+          targetBox.getCenter(center);
+
+          const span = Math.max(size.x, size.z, 150);
+          // True aerial 50-degree overview directly over the building cluster
+          const aerialDist = Math.min(Math.max(span * 0.42, 180), 650);
+          const aerialHeight = Math.min(Math.max(span * 0.48, 200), 700);
+          const camPos: [number, number, number] = [
+            center.x,
+            aerialHeight,
+            center.z + aerialDist,
+          ];
+          const tgt: [number, number, number] = [center.x, 0, center.z];
+          setDefaultCamPos(camPos);
+          setDefaultTarget(tgt);
+          setMaxDist(Math.max(span * 1.6, 4000));
+        }
         setLoadingPct(null);
       },
       (progress) => {
@@ -117,6 +146,15 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
     }
   }, [sceneObj, visibility]);
 
+  // Apply aerial camera framing whenever sceneObj or computed defaultCamPos changes
+  useEffect(() => {
+    if (sceneObj && controlsRef.current) {
+      controlsRef.current.object.position.set(...defaultCamPos);
+      controlsRef.current.target.set(...defaultTarget);
+      controlsRef.current.update();
+    }
+  }, [sceneObj, defaultCamPos, defaultTarget]);
+
   const toggleLayer = (key: keyof LayerVisibility) => {
     setVisibility((prev) => ({ ...prev, [key]: !prev[key] }));
   };
@@ -134,12 +172,21 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
   const handleResetCamera = () => {
     const ctrl = controlsRef.current;
     if (!ctrl) return;
-    ctrl.object.position.set(160, 120, 180);
-    ctrl.target.set(0, 0, 0);
+    ctrl.object.position.set(...defaultCamPos);
+    ctrl.target.set(...defaultTarget);
     ctrl.update();
   };
 
-  const labels: SceneLabel[] = manifest?.labels ?? [];
+  // Prioritize landmarks, stadiums, hospitals, religious places, parks, then named buildings (up to 65 readable screen-space pills)
+  const labels: SceneLabel[] = useMemo(() => {
+    const raw = manifest?.labels ?? [];
+    const isPriority = (l: SceneLabel) =>
+      PRIORITY_CATEGORIES.has(l.category) ||
+      /stadium|hospital|station|masjid|temple|church|college|school|garden|park/i.test(l.text);
+    const prioritized = raw.filter(isPriority);
+    const others = raw.filter((l) => !isPriority(l));
+    return [...prioritized, ...others].slice(0, 65);
+  }, [manifest?.labels]);
 
   return (
     <div className="space-y-4">
@@ -197,25 +244,23 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
         </div>
       </div>
 
-      {/* Daylight 3D Canvas */}
+      {/* Daylight 3D Canvas (dpr capped & shadow maps disabled for smooth 60 FPS on large localities) */}
       <div className="relative h-[540px] w-full overflow-hidden rounded-xl border border-slate-800 bg-sky-200">
-        <Canvas shadows camera={{ position: [160, 120, 180], fov: 45, near: 0.5, far: 8000 }}>
+        <Canvas
+          dpr={[1, 1.5]}
+          gl={{ antialias: true, powerPreference: "high-performance" }}
+          camera={{ position: [180, 130, 200], fov: 45, near: 1.0, far: 25000 }}
+        >
           <color attach="background" args={["#cfe2f3"]} />
-          <fog attach="fog" args={["#cfe2f3", 450, 1600]} />
+          <fog attach="fog" args={["#cfe2f3", 2500, 14000]} />
 
-          <ambientLight intensity={0.65} />
-          <hemisphereLight args={["#e0f2fe", "#78716c", 0.55]} />
-          <directionalLight
-            position={[180, 260, 140]}
-            intensity={1.35}
-            castShadow
-            shadow-mapSize-width={2048}
-            shadow-mapSize-height={2048}
-          />
+          <ambientLight intensity={0.75} />
+          <hemisphereLight args={["#e0f2fe", "#78716c", 0.6]} />
+          <directionalLight position={[220, 320, 180]} intensity={1.15} />
 
           {/* Extended horizon ground apron */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.35, 0]} receiveShadow>
-            <planeGeometry args={[4000, 4000]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.35, 0]}>
+            <planeGeometry args={[20000, 20000]} />
             <meshStandardMaterial color="#877862" roughness={0.98} />
           </mesh>
 
@@ -228,7 +273,7 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
             </mesh>
           )}
 
-          {/* Floating 3D Locality Labels */}
+          {/* Floating 3D Locality Labels (crisp screen-space pills) */}
           {sceneObj &&
             visibility.labels &&
             labels.map((lbl, idx) => (
@@ -236,11 +281,10 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
                 key={`${lbl.text}-${idx}`}
                 position={lbl.position}
                 center
-                distanceFactor={260}
-                occlude={false}
+                zIndexRange={[10, 0]}
               >
                 <div
-                  className={`pointer-events-none whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-semibold shadow-lg backdrop-blur-sm ${labelBadgeClasses(
+                  className={`pointer-events-none whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-semibold shadow-md backdrop-blur-sm ${labelBadgeClasses(
                     lbl.category
                   )}`}
                 >
@@ -253,8 +297,14 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
             ref={controlsRef}
             makeDefault
             enableDamping
-            dampingFactor={0.08}
-            maxPolarAngle={Math.PI / 2 - 0.04}
+            dampingFactor={0.12}
+            rotateSpeed={0.45}
+            panSpeed={0.55}
+            zoomSpeed={0.65}
+            screenSpacePanning={false}
+            minDistance={25}
+            maxDistance={maxDist}
+            maxPolarAngle={Math.PI / 2 - 0.05}
           />
 
           <GizmoHelper alignment="bottom-left" margin={[56, 56]}>
@@ -319,7 +369,7 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
           <div className="pointer-events-none absolute left-4 top-4 rounded-lg border border-slate-800 bg-slate-900/90 px-3.5 py-2.5 backdrop-blur">
             <p className="text-xs font-semibold text-slate-200">3D Viewer Shell Ready</p>
             <p className="mt-0.5 text-[11px] text-slate-400">
-              Acquire a locality in Mode B and click "Generate 3D Digital Twin" to load the textured GLB model.
+              Acquire a locality in Mode B or upload resources in Mode A to load the textured GLB model.
             </p>
           </div>
         )}

@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     s3_bucket_name: str = "geotwin-assets"
     s3_region: str = "us-east-1"
     local_models_dir: str = "data/models"
+    local_resources_dir: str = "data/resources"
+    max_resource_file_bytes: int = 50 * 1024 * 1024
 
     # External Provider Settings (never expose secrets to frontend)
     geocoding_provider: str = "nominatim"
@@ -41,9 +43,9 @@ class Settings(BaseSettings):
     copernicus_dem_geotiff_path: Optional[str] = None
 
     # Guardrails & Rate Limits
-    max_aoi_area_km2: float = 25.0
+    max_aoi_area_km2: float = 250.0
     min_aoi_area_km2: float = 0.0001
-    max_overpass_elements: int = 15000
+    max_overpass_elements: int = 40000
     provider_timeout_seconds: float = 25.0
     provider_max_retries: int = 2
     cache_ttl_seconds: int = 86400

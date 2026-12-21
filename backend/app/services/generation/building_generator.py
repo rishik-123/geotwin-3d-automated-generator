@@ -207,8 +207,15 @@ def generate_buildings(
                 height_source = "estimated_levels"
                 result.estimated_level_heights += 1
         else:
-            # Slightly varied deterministic fallback height (9-16m) or default_height_m
-            height_m = float(default_height_m)
+            # Deterministic footprint-area-aware fallback height (clearly tagged estimated_fallback)
+            total_area = sum(p.area for p in polygons if not p.is_empty)
+            h_hash = sum(ord(ch) for ch in str(osm_id)) % 5
+            if total_area < 75.0:
+                height_m = 5.5 + h_hash * 0.6
+            elif total_area < 350.0:
+                height_m = float(default_height_m) - 2.0 + h_hash * 1.4
+            else:
+                height_m = float(default_height_m) + 3.0 + h_hash * 2.2
             height_source = "estimated_fallback"
             result.estimated_fallback_heights += 1
 
