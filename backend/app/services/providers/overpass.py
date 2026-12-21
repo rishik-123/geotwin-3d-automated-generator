@@ -186,10 +186,10 @@ class OverpassOSMProvider(OSMProvider):
                     )
                 except (httpx.TimeoutException, httpx.HTTPError, OverpassError, ValueError) as exc:
                     last_exc = exc
-                    if len(endpoints) > 1 and (
-                        isinstance(exc, httpx.TimeoutException)
-                        or any(code in str(exc) for code in ("502", "503", "504", "non-JSON"))
-                    ):
+                    if attempt < 1 and len(endpoints) > 1:
+                        time.sleep(0.75)
+                        continue
+                    if len(endpoints) > 1:
                         break
                     if attempt < self._settings.provider_max_retries:
                         time.sleep(0.75 * (2**attempt))
