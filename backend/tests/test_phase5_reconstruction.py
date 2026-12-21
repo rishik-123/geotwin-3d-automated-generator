@@ -10,6 +10,7 @@ import numpy as np
 import open3d as o3d
 import pytest
 
+
 from app.core.config import get_settings
 from app.main import app
 from app.schemas.reconstruction import ControlPointPair, ReconstructionConfig
