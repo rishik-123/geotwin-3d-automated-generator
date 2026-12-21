@@ -7,6 +7,7 @@ from app.api.routes_geo import router as geo_router
 from app.api.routes_health import router as health_router
 from app.api.routes_jobs import router as jobs_router
 from app.api.routes_projects import router as projects_router
+from app.api.routes_reconstruction import router as reconstruction_router
 from app.api.routes_resources import router as resources_router
 from app.core.config import get_settings
 
@@ -33,6 +34,7 @@ def create_app() -> FastAPI:
     app.include_router(projects_router)
     app.include_router(jobs_router)
     app.include_router(resources_router)
+    app.include_router(reconstruction_router)
 
     return app
 
