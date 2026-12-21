@@ -103,6 +103,7 @@ def reconstruct_surface_from_point_cloud(
     o3d_mesh.remove_degenerate_triangles()
     o3d_mesh.remove_duplicated_triangles()
     o3d_mesh.remove_unreferenced_vertices()
+    o3d_mesh.compute_vertex_normals()
 
     verts_zup = np.asarray(o3d_mesh.vertices)
     faces = np.asarray(o3d_mesh.triangles)
@@ -127,7 +128,6 @@ def reconstruct_surface_from_point_cloud(
         vertex_colors=vertex_colors,
         process=False,
     )
-    tri_mesh.fix_normals()
 
     scene = trimesh.Scene()
     scene.add_geometry(tri_mesh, node_name="reconstructed_surface", geom_name="reconstructed_surface_geom")

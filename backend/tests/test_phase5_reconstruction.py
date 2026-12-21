@@ -187,7 +187,7 @@ def test_phase5_api_lidar_and_reference_e2e_mocked_storage(tmp_path: Path) -> No
             data={"role": "point_cloud"},
             files=[("files", ("campus.las", las_path.read_bytes(), "application/octet-stream"))],
         )
-        assert up1.status_code == 200
+        assert up1.status_code == 200, up1.text
         assert up1.json()[0]["metadata"]["point_count"] == 600
 
         up2 = client.post(
@@ -258,7 +258,7 @@ def test_real_usgs_3dep_laz_reconstruction_on_rustfs() -> None:
         data={"role": "point_cloud"},
         files=[("files", ("0-0-0-0.laz", laz_bytes, "application/octet-stream"))],
     )
-    assert up_res.status_code == 200
+    assert up_res.status_code == 200, up_res.text
     assert up_res.json()[0]["storage_backend"] == "rustfs"
 
     run_res = client.post(
