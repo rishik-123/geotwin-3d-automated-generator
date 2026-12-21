@@ -3,7 +3,9 @@
 import math
 from typing import Any
 
+import cv2
 import fitz  # PyMuPDF
+import numpy as np
 from pydantic import BaseModel, Field
 from shapely.geometry import LineString, Polygon, mapping
 
@@ -132,5 +134,49 @@ def extract_pdf_page_vectors(page: fitz.Page, page_number: int) -> PDFPageExtrac
 
     if not out.raw_text and len(out.polygons) == 0 and len(out.lines) == 0:
         out.is_scanned_candidate = True
+
+    # 3. OpenCV contour fallback for raster/image-based site-plan PDFs
+    if len(out.polygons) == 0:
+        try:
+            pix = page.get_pixmap(dpi=120)
+            arr = np.frombuffer(pix.tobytes("png"), dtype=np.uint8)
+            bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+            if bgr is not None:
+                hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+                # Detect coloured / shaded non-white regions (s > 25 or v < 220)
+                mask = cv2.inRange(hsv, np.array([0, 25, 30]), np.array([180, 255, 240]))
+                kernel = np.ones((3, 3), np.uint8)
+                mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=1)
+                contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+                sx = float(rect.width) / max(float(bgr.shape[1]), 1.0)
+                sy = float(rect.height) / max(float(bgr.shape[0]), 1.0)
+                img_area = float(bgr.shape[0] * bgr.shape[1])
+
+                for c_idx, cnt in enumerate(contours[:150]):
+                    area = cv2.contourArea(cnt)
+                    if area < 180 or area > img_area * 0.45:
+                        continue
+                    eps = 0.02 * cv2.arcLength(cnt, True)
+                    approx = cv2.approxPolyDP(cnt, eps, True)
+                    if len(approx) < 4:
+                        continue
+                    pts_pt = [(float(pt[0][0]) * sx, float(pt[0][1]) * sy) for pt in approx]
+                    pts_pt.append(pts_pt[0])
+                    poly = Polygon(pts_pt)
+                    if poly.is_valid and poly.area >= 30.0:
+                        out.polygons.append(
+                            {
+                                "type": "Feature",
+                                "geometry": mapping(poly),
+                                "properties": {
+                                    "pdf_page": page_number,
+                                    "shape_id": f"p{page_number}_cv{c_idx}",
+                                    "source": "pdf_raster_contour",
+                                },
+                            }
+                        )
+        except Exception:
+            pass
 
     return out
