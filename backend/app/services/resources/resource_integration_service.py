@@ -19,8 +19,10 @@ from app.schemas.resource import (
     ResourceSessionResponse,
     ResourceType,
 )
+from app.services.cache_service import CacheService
 from app.services.job_store import JobStore
-from app.services.providers.aoi import select_utm_crs, validate_bbox
+from app.services.providers.aoi import validate_bbox
+from app.services.providers.elevation import get_elevation_provider
 from app.services.resources.feature_matching_service import match_and_merge_layer
 from app.services.resources.geojson_processor import GeoJSONProcessingResult, process_geojson_bytes
 from app.services.resources.georeferencing_service import georeference_pdf_features
@@ -442,10 +444,17 @@ class ResourceIntegrationService:
         g_buildings = [b for g in geojson_list for b in g.buildings]
         g_roads = [r for g in geojson_list for r in g.roads]
         g_open = [o for g in geojson_list for o in g.open_spaces]
+        g_pois = [p for g in geojson_list for p in g.pois]
 
         pdf_buildings: list[dict[str, Any]] = []
         pdf_roads: list[dict[str, Any]] = []
-        if session.georeferencing.status == "georeferenced" and session.georeferencing.bbox:
+        # Only use PDF-derived geometries when explicitly georeferenced (or when no GeoJSON buildings exist)
+        use_pdf_geom = (
+            session.georeferencing.status == "georeferenced"
+            and session.georeferencing.bbox is not None
+            and (session.georeferencing.method != "geojson_extent" or len(g_buildings) == 0)
+        )
+        if use_pdf_geom:
             for pres in pdf_list:
                 if not pres.pages:
                     continue
@@ -508,6 +517,13 @@ class ResourceIntegrationService:
         aoi = validate_bbox(aoi_bbox, min_area_km2=settings.min_aoi_area_km2, max_area_km2=settings.max_aoi_area_km2)
         utm_crs = aoi.utm_crs
 
+        # Acquire DEM terrain metadata for the integrated AOI (graceful fallback if unavailable)
+        terrain_meta = None
+        try:
+            terrain_meta = get_elevation_provider(settings, CacheService(settings)).acquire_terrain(aoi_bbox)
+        except Exception:
+            terrain_meta = None
+
         known_h = sum(1 for b in merged_buildings if (b.get("properties") or {}).get("height_source") == "source_verified")
         est_h = sum(1 for b in merged_buildings if (b.get("properties") or {}).get("height_source") == "estimated")
         miss_h = len(merged_buildings) - known_h - est_h
@@ -519,15 +535,18 @@ class ResourceIntegrationService:
             buildings={"type": "FeatureCollection", "features": merged_buildings},
             roads={"type": "FeatureCollection", "features": merged_roads},
             open_spaces={"type": "FeatureCollection", "features": g_open},
-            terrain=None,
+            pois={"type": "FeatureCollection", "features": g_pois},
+            terrain=terrain_meta,
             validation_stats=ValidationStats(
-                raw_elements=len(merged_buildings) + len(merged_roads) + len(g_open),
+                raw_elements=len(merged_buildings) + len(merged_roads) + len(g_open) + len(g_pois),
                 buildings_count=len(merged_buildings),
                 buildings_with_known_heights=known_h,
                 buildings_with_estimated_heights=est_h,
                 buildings_missing_heights=miss_h,
                 roads_count=len(merged_roads),
                 parks_count=len(g_open),
+                pois_count=sum(1 for p in g_pois if (p.get("properties") or {}).get("feature_layer") == "poi"),
+                trees_count=sum(1 for p in g_pois if (p.get("properties") or {}).get("feature_layer") == "tree"),
             ),
         )
 

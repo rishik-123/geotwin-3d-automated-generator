@@ -57,6 +57,7 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
   const [sceneObj, setSceneObj] = useState<THREE.Group | null>(null);
   const [loadingPct, setLoadingPct] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [defaultCamPos, setDefaultCamPos] = useState<[number, number, number]>([160, 120, 180]);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
 
   const [visibility, setVisibility] = useState<LayerVisibility>({
@@ -91,6 +92,27 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
         });
         applyLayerVisibility(gltf.scene, visibility);
         setSceneObj(gltf.scene);
+
+        // Auto-frame camera to fit any model size (from 100m site to multi-km locality)
+        const box = new THREE.Box3().setFromObject(gltf.scene);
+        if (!box.isEmpty()) {
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const span = Math.max(size.x, size.z, 120);
+          const camPos: [number, number, number] = [
+            center.x + span * 0.45,
+            Math.max(span * 0.35, 90),
+            center.z + span * 0.55,
+          ];
+          setDefaultCamPos(camPos);
+          if (controlsRef.current) {
+            controlsRef.current.object.position.set(...camPos);
+            controlsRef.current.target.set(center.x, 0, center.z);
+            controlsRef.current.update();
+          }
+        }
         setLoadingPct(null);
       },
       (progress) => {
@@ -134,7 +156,7 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
   const handleResetCamera = () => {
     const ctrl = controlsRef.current;
     if (!ctrl) return;
-    ctrl.object.position.set(160, 120, 180);
+    ctrl.object.position.set(...defaultCamPos);
     ctrl.target.set(0, 0, 0);
     ctrl.update();
   };
