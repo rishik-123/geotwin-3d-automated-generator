@@ -54,3 +54,4 @@ def assemble_scene(
         total_vertices=total_vertices,
         total_faces=total_faces,
     )
+
