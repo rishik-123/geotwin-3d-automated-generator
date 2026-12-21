@@ -279,3 +279,91 @@ def test_real_usgs_3dep_laz_reconstruction_on_rustfs() -> None:
     glb_res = client.get(f"/api/v1/reconstruction/sessions/{sid}/model")
     assert glb_res.status_code == 200
     assert glb_res.content[:4] == b"glTF"
+
+
+@pytest.mark.skipif(
+    os.getenv("GEOTWIN_RUN_REAL_PHASE5_TESTS") != "1",
+    reason="Set GEOTWIN_RUN_REAL_PHASE5_TESTS=1 to run real pycolmap + RustFS E2E test",
+)
+def test_real_photogrammetry_colmap_to_glb_on_rustfs() -> None:
+    import cv2
+
+    reconstruction_service.clear()
+    get_settings.cache_clear()
+    settings = get_settings()
+
+    # Build a rich SIFT-textured 3D scene (two textured planes at different depths) and project 8 camera views
+    rng = np.random.default_rng(7)
+    tex = rng.integers(0, 255, (480, 640, 3), dtype=np.uint8)
+    # Add multi-scale high-contrast geometric features so SIFT finds stable keypoints
+    for _ in range(180):
+        cx, cy = int(rng.integers(20, 620)), int(rng.integers(20, 460))
+        r = int(rng.integers(6, 26))
+        col = tuple(int(c) for c in rng.integers(0, 255, 3))
+        cv2.circle(tex, (cx, cy), r, col, -1)
+        cv2.rectangle(tex, (cx - r, cy - r), (cx + r, cy + r), (255 - col[0], 255 - col[1], 255 - col[2]), 2)
+
+    # Sample 3D points on a curved textured surface and project into 8 orbiting cameras
+    K = np.array([[520.0, 0.0, 320.0], [0.0, 520.0, 240.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    ys, xs = np.mgrid[60:420:3, 80:560:3]
+    u = xs.ravel().astype(np.float64)
+    v = ys.ravel().astype(np.float64)
+    colors_bgr = tex[ys.ravel(), xs.ravel()]
+    X = (u - 320.0) / 140.0
+    Y = (v - 240.0) / 140.0
+    Z = 3.5 + 0.4 * np.sin(X * 1.5) + 0.3 * np.cos(Y * 1.5)
+    pts3d = np.column_stack((X, Y, Z))
+
+    image_files: list[tuple[str, bytes]] = []
+    for i in range(8):
+        angle = -0.35 + i * 0.10
+        R, _ = cv2.Rodrigues(np.array([0.04 * np.sin(i), angle, 0.02 * np.cos(i)]))
+        t = np.array([[-0.55 + i * 0.16], [0.08 * np.sin(i)], [0.15 * np.cos(i)]])
+        proj, _ = cv2.projectPoints(pts3d, R, t, K, None)
+        proj = proj.reshape(-1, 2)
+        canvas = np.full((480, 640, 3), 24, dtype=np.uint8)
+        px = np.round(proj[:, 0]).astype(int)
+        py = np.round(proj[:, 1]).astype(int)
+        mask = (px >= 1) & (px < 639) & (py >= 1) & (py < 479)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                canvas[py[mask] + dy, px[mask] + dx] = colors_bgr[mask]
+        ok, buf = cv2.imencode(".jpg", canvas, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
+        assert ok
+        image_files.append((f"view_{i:02d}.jpg", buf.tobytes()))
+
+    client = TestClient(app)
+    s_res = client.post(
+        "/api/v1/reconstruction/sessions",
+        json={"project_name": "COLMAP MultiView Photogrammetry", "mode": "photogrammetry"},
+    )
+    assert s_res.status_code == 201
+    sid = s_res.json()["id"]
+
+    up_res = client.post(
+        f"/api/v1/reconstruction/sessions/{sid}/upload",
+        data={"role": "image"},
+        files=[("files", (name, data, "image/jpeg")) for name, data in image_files],
+    )
+    assert up_res.status_code == 200, up_res.text
+    assert all(a["storage_backend"] == "rustfs" for a in up_res.json())
+
+    run_res = client.post(
+        f"/api/v1/reconstruction/sessions/{sid}/run",
+        json={"surface_method": "poisson", "poisson_depth": 6, "matcher_type": "exhaustive"},
+    )
+    assert run_res.status_code == 202
+
+    st = client.get(f"/api/v1/reconstruction/sessions/{sid}").json()
+    assert st["status"] == "completed", st.get("error_message")
+    report = st["quality_report"]
+    print("REAL COLMAP REPORT:", report)
+    assert report["input_image_count"] == 8
+    assert report["registered_image_count"] >= 4
+    assert report["imported_point_count"] >= 20
+    assert report["reconstructed_face_count"] > 20
+    assert st["glb_bucket"] == settings.s3_bucket_name
+
+    glb_res = client.get(f"/api/v1/reconstruction/sessions/{sid}/model")
+    assert glb_res.status_code == 200
+    assert glb_res.content[:4] == b"glTF"
