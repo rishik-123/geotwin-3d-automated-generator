@@ -102,7 +102,14 @@ class ResourceIntegrationService:
         res_type = ALLOWED_EXTENSIONS[ext]
         rid = str(uuid.uuid4())
         store = storage or StorageService(settings)
-        backend, _ref = store.save_resource_file(session_id, rid, filename, data, content_type)
+        meta = store.save_resource_file(
+            session_id=session_id,
+            resource_id=rid,
+            filename=filename,
+            data=data,
+            content_type=content_type,
+            resource_type=res_type,
+        )
 
         page_count: Optional[int] = None
         if res_type == "pdf":
@@ -117,11 +124,14 @@ class ResourceIntegrationService:
         record = ResourceRecord(
             id=rid,
             session_id=session_id,
-            filename=Path(filename).name,
+            filename=meta.original_filename or Path(filename).name,
             resource_type=res_type,
             content_type=content_type,
             size_bytes=len(data),
-            storage_backend=backend,
+            storage_backend=meta.storage_backend,
+            bucket=meta.bucket,
+            object_key=meta.object_key,
+            sha256=meta.sha256,
             status="uploaded",
             page_count=page_count,
             selected_pages=[1] if page_count else [],

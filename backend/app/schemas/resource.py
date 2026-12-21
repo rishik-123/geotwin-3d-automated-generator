@@ -17,6 +17,9 @@ class ResourceRecord(BaseModel):
     content_type: str
     size_bytes: int
     storage_backend: str
+    bucket: Optional[str] = None
+    object_key: Optional[str] = None
+    sha256: Optional[str] = None
     status: ResourceStatus = "uploaded"
     page_count: Optional[int] = None
     selected_pages: list[int] = Field(default_factory=list)

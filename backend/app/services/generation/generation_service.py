@@ -175,17 +175,18 @@ def run_3d_generation_pipeline(
         f"Assembled {assembly_stats.mesh_count} meshes ({assembly_stats.total_vertices} vertices).",
     )
 
-    # 8 & 9. GLB/GLTF export + Model validation
-    glb_bytes, storage_backend, model_url = export_and_validate_glb(
+    # 8 & 9. GLB/GLTF export + Model validation + RustFS upload (with temp file cleanup)
+    glb_bytes, storage_meta, model_url = export_and_validate_glb(
         scene=scene,
         storage=store,
         generation_job_id=generation_job_id,
+        project_id=project_id,
     )
     _report(
         "glb_export_validation",
         95,
         "Stage 8-9: GLB Export & Validation",
-        f"Exported and validated GLB ({len(glb_bytes)} bytes, storage={storage_backend}).",
+        f"Exported and verified GLB ({len(glb_bytes)} bytes, backend={storage_meta.storage_backend}, key={storage_meta.object_key}).",
     )
 
     duration = time.monotonic() - t0
@@ -201,7 +202,7 @@ def run_3d_generation_pipeline(
         assembly=assembly_stats,
         export_size_bytes=len(glb_bytes),
         duration_seconds=duration,
-        storage_backend=storage_backend,
+        storage_meta=storage_meta,
         model_url=model_url,
         extra_labels=poi_labels,
     )
