@@ -31,13 +31,17 @@ AutomatedGeoTwin/
 ## Quick Start (Docker Compose)
 
 1. Copy the environment template:
+
    ```bash
    cp .env.example .env
    ```
+
 2. Start all services:
+
    ```bash
    docker compose up --build
    ```
+
 3. Access the services:
    - **Admin Dashboard & 3D Viewer:** `http://localhost:5173`
    - **FastAPI Backend & Swagger Docs:** `http://localhost:8000/docs`
@@ -46,6 +50,7 @@ AutomatedGeoTwin/
 ## Local Development (Without Docker)
 
 ### Backend
+
 ```bash
 cd backend
 python -m venv .venv
@@ -56,6 +61,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 ### Frontend
+
 ```bash
 cd frontend
 npm install
@@ -69,5 +75,5 @@ npm run dev
 - [Generation Pipeline](docs/GENERATION_PIPELINE.md)
 - [Accuracy & Validation Framework](docs/ACCURACY_AND_VALIDATION.md)
 - [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md)
-"# AutomatedGeoTwin" 
-"# AutomatedGeoTwin" 
+"# AutomatedGeoTwin"
+"# AutomatedGeoTwin"

@@ -9,6 +9,9 @@ from app.services.job_store import job_store
 from app.services.storage_service import StorageService
 from app.services.unified_geo import UnifiedGeographicDataset
 from app.services.worker import execute_3d_generation_job, execute_generation_job
+from app.services.unified_geo import UnifiedGeographicDataset
+from app.services.worker import execute_generation_job
+
 
 router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 
@@ -59,7 +62,6 @@ def retry_generation_job(job_id: str, background_tasks: BackgroundTasks) -> JobR
     updated_job, orig_payload = result
     background_tasks.add_task(execute_generation_job, job_store, updated_job.id, orig_payload)
     return updated_job
-
 
 @router.post(
     "/{dataset_job_id}/generate-3d",
