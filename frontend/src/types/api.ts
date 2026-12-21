@@ -223,3 +223,72 @@ export interface UnifiedGeographicDataset {
   terrain?: TerrainMetadata | null;
   validation_stats: ValidationStats;
 }
+
+export type ResourceType = "geojson" | "pdf" | "image";
+export type ConflictResolution = "pending" | "keep_primary" | "keep_secondary" | "keep_both";
+
+export interface ResourceRecord {
+  id: string;
+  session_id: string;
+  filename: string;
+  resource_type: ResourceType;
+  content_type: string;
+  size_bytes: number;
+  storage_backend: string;
+  status: "uploaded" | "processing" | "processed" | "failed";
+  page_count?: number | null;
+  selected_pages: number[];
+  summary: Record<string, unknown>;
+  error_message?: string | null;
+  uploaded_at: string;
+}
+
+export interface GeoreferenceInfo {
+  status: "georeferenced" | "unreferenced";
+  method?: string | null;
+  target_crs: string;
+  bbox?: [number, number, number, number] | null;
+  rmse_meters?: number | null;
+  detail: string;
+}
+
+export interface FeatureConflict {
+  id: string;
+  layer: string;
+  primary_source: string;
+  secondary_source: string;
+  primary_name?: string | null;
+  secondary_name?: string | null;
+  overlap_score: number;
+  reason: string;
+  resolution: ConflictResolution;
+}
+
+export interface ResourceProcessingReport {
+  total_resources_uploaded: number;
+  successfully_processed: number;
+  failed_resources: number;
+  failed_details: string[];
+  features_by_source: Record<string, number>;
+  valid_geometries: number;
+  invalid_or_repaired_geometries: number;
+  unsupported_or_skipped: number;
+  duplicate_features: number;
+  conflicting_features: number;
+  features_requiring_review: number;
+  georeferencing: GeoreferenceInfo;
+  provenance_notes: string[];
+}
+
+export interface ResourceSessionResponse {
+  id: string;
+  project_name: string;
+  status: "draft" | "processing" | "ready_for_review" | "integrated" | "failed";
+  resources: ResourceRecord[];
+  georeferencing: GeoreferenceInfo;
+  conflicts: FeatureConflict[];
+  extracted_preview: Record<string, unknown>;
+  report?: ResourceProcessingReport | null;
+  integrated_job_id?: string | null;
+  error_message?: string | null;
+}
