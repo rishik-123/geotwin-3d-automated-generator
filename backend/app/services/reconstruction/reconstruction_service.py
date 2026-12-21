@@ -159,7 +159,9 @@ class ReconstructionService:
             object_key=object_key,
             data=data,
             content_type=content_type or "application/octet-stream",
-            metadata={"session_id": session_id, "role": role, "filename": safe_name},
+            resource_type=role,
+            project_id=session_id,
+            job_id=session_id,
         )
 
         record = ReconstructionAssetRecord(
