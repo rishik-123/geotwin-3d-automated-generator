@@ -63,11 +63,26 @@ def _sample_geojson_bytes() -> bytes:
                 },
                 "properties": {"id": "r1", "highway": "primary", "name": "Main Ave"},
             },
-            # Unsupported Point geometry -> reported, not silently lost
+            # Landuse zone -> must NOT be treated as a building
+            {
+                "type": "Feature",
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[72.8320, 18.9310], [72.8330, 18.9310], [72.8330, 18.9320], [72.8320, 18.9320], [72.8320, 18.9310]]],
+                },
+                "properties": {"id": "lu1", "landuse": "residential", "name": "Test Colony"},
+            },
+            # Point POI -> extracted into pois
             {
                 "type": "Feature",
                 "geometry": {"type": "Point", "coordinates": [72.8325, 18.9315]},
-                "properties": {"id": "p1"},
+                "properties": {"id": "p1", "amenity": "hospital", "name": "City Clinic"},
+            },
+            # Unsupported GeometryCollection -> reported
+            {
+                "type": "Feature",
+                "geometry": {"type": "GeometryCollection", "geometries": []},
+                "properties": {"id": "gc1"},
             },
         ],
     }
@@ -99,6 +114,7 @@ def test_geojson_processor_validation_dedup_and_crs() -> None:
     res = process_geojson_bytes(_sample_geojson_bytes(), "campus.geojson")
     assert len(res.buildings) == 1
     assert len(res.roads) == 1
+    assert len(res.pois) >= 1
     assert res.duplicate_count == 1
     assert len(res.unsupported_or_invalid) == 1
     assert res.bbox is not None
