@@ -197,7 +197,7 @@ def build_unified_dataset(
                         "feature_layer": "building",
                         "osm_id": osm_ref,
                         "name": tags.get("name"),
-                        "category": tags.get("building"),
+                        "category": tags.get("building") or tags.get("leisure") or tags.get("amenity"),
                         "amenity": tags.get("amenity"),
                         "religion": tags.get("religion"),
                         "healthcare": tags.get("healthcare"),
