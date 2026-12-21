@@ -292,3 +292,100 @@ export interface ResourceSessionResponse {
   integrated_job_id?: string | null;
   error_message?: string | null;
 }
+
+export type ReconstructionMode = "lidar" | "photogrammetry";
+export type SurfaceMethod = "poisson" | "ball_pivoting" | "alpha_shape";
+export type AssetRole = "point_cloud" | "image" | "reference_geometry";
+
+export interface ReconstructionConfig {
+  surface_method: SurfaceMethod;
+  voxel_size: number;
+  sor_nb_neighbors: number;
+  sor_std_ratio: number;
+  poisson_depth: number;
+  poisson_density_quantile: number;
+  run_ground_segmentation: boolean;
+  matcher_type: "exhaustive" | "sequential";
+  max_image_size: number;
+  target_crs?: string | null;
+}
+
+export interface ReconstructionAssetRecord {
+  id: string;
+  filename: string;
+  role: AssetRole;
+  format: string;
+  size_bytes: number;
+  bucket: string;
+  object_key: string;
+  sha256: string;
+  content_type: string;
+  storage_backend: string;
+  metadata: Record<string, unknown>;
+  uploaded_at: string;
+}
+
+export interface ReferenceComparisonMetrics {
+  reference_filename: string;
+  unit: string;
+  method: string;
+  source_points_sampled: number;
+  reference_points_sampled: number;
+  mean_distance: number;
+  median_distance: number;
+  rmse: number;
+  max_distance: number;
+  chamfer_distance: number;
+  threshold_unit: number;
+  coverage_ratio_within_threshold: number;
+}
+
+export interface ReconstructionQualityReport {
+  mode: ReconstructionMode;
+  input_files: string[];
+  input_formats: string[];
+  input_image_count: number;
+  registered_image_count: number;
+  imported_point_count: number;
+  valid_point_count: number;
+  downsampled_point_count: number;
+  filtered_point_count: number;
+  bounds_min: number[];
+  bounds_max: number[];
+  crs?: string | null;
+  unit: string;
+  classification_stats: Record<string, number>;
+  classification_method?: string | null;
+  surface_method: SurfaceMethod;
+  reconstructed_vertex_count: number;
+  reconstructed_face_count: number;
+  mesh_file_size_bytes: number;
+  has_vertex_colors: boolean;
+  texture_available: boolean;
+  alignment_status: string;
+  local_origin: Record<string, number>;
+  reference_comparison?: ReferenceComparisonMetrics | null;
+  failed_or_skipped_stages: string[];
+  known_limitations: string[];
+}
+
+export interface ReconstructionSessionResponse {
+  id: string;
+  project_name: string;
+  mode: ReconstructionMode;
+  status: JobStatus;
+  current_stage: string;
+  progress_percent: number;
+  assets: ReconstructionAssetRecord[];
+  config: ReconstructionConfig;
+  model_url?: string | null;
+  glb_bucket?: string | null;
+  glb_object_key?: string | null;
+  glb_sha256?: string | null;
+  quality_report?: ReconstructionQualityReport | null;
+  logs: ProcessingLogEntry[];
+  error_message?: string | null;
+  created_at: string;
+  updated_at: string;
+  completed_at?: string | null;
+}
