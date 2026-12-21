@@ -2,9 +2,13 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import App from "../App";
 
-// Mock Three.js R3F Canvas since jsdom does not provide WebGL
+// Mock Three.js R3F Canvas and Leaflet Map2DPreview since jsdom does not provide WebGL/layout
 vi.mock("../components/Viewer3DShell", () => ({
   Viewer3DShell: () => <div data-testid="viewer-3d-shell">3D Viewer Shell Mock</div>,
+}));
+
+vi.mock("../components/Map2DPreview", () => ({
+  Map2DPreview: () => <div data-testid="map-2d-preview">2D Map Preview Mock</div>,
 }));
 
 describe("GeoTwin 3D Admin Dashboard", () => {

@@ -1,8 +1,9 @@
-import { Activity, AlertCircle, CheckCircle2, Clock, Loader2 } from "lucide-react";
+import { Activity, AlertCircle, CheckCircle2, Clock, Loader2, RotateCcw } from "lucide-react";
 import type { JobResponse } from "../types/api";
 
 interface Props {
   job: JobResponse | null;
+  onRetry?: (jobId: string) => Promise<void>;
 }
 
 const STATUS_BADGES: Record<JobResponse["status"], string> = {
@@ -12,7 +13,7 @@ const STATUS_BADGES: Record<JobResponse["status"], string> = {
   failed: "bg-rose-500/15 text-rose-300 border-rose-500/30",
 };
 
-export function JobStatusPanel({ job }: Props) {
+export function JobStatusPanel({ job, onRetry }: Props) {
   if (!job) {
     return (
       <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-sm text-slate-400">
@@ -58,8 +59,18 @@ export function JobStatusPanel({ job }: Props) {
         </div>
 
         {job.error_message && (
-          <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
-            {job.error_message}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            <span>{job.error_message}</span>
+            {job.status === "failed" && onRetry && (
+              <button
+                type="button"
+                onClick={() => onRetry(job.id)}
+                className="inline-flex items-center gap-1 rounded bg-rose-600/80 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-rose-500"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Retry Job
+              </button>
+            )}
           </div>
         )}
       </div>
