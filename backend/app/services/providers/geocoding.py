@@ -46,8 +46,8 @@ class GeocodingProvider(ABC):
         raise NotImplementedError
 
 
-def _ensure_locality_bbox(bbox: list[float], min_half_span_deg: float = 0.0022) -> list[float]:
-    """Ensure the geocoded bounding box covers at least a ~500m x 500m locality around the center."""
+def _ensure_locality_bbox(bbox: list[float], min_half_span_deg: float = 0.0035) -> list[float]:
+    """Ensure the geocoded bounding box covers at least a ~750m x 750m locality around the center."""
     min_lon, min_lat, max_lon, max_lat = bbox
     half_lon = max((max_lon - min_lon) / 2.0, min_half_span_deg)
     half_lat = max((max_lat - min_lat) / 2.0, min_half_span_deg)

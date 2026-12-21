@@ -157,8 +157,12 @@ def build_unified_dataset(
         tags: dict[str, Any] = el.get("tags") or {}
         osm_ref = f"{el.get('type')}/{el.get('id')}"
 
-        # 1. Buildings
-        if "building" in tags:
+        # 1. Buildings (including building:part, stadiums, sports centres, and landmark areas)
+        if (
+            "building" in tags
+            or "building:part" in tags
+            or tags.get("leisure") in ("stadium", "sports_centre")
+        ):
             poly = _extract_polygon_from_element(el)
             if poly is None or poly.is_empty:
                 stats.geometries_dropped += 1
