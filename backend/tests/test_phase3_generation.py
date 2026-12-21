@@ -204,7 +204,13 @@ def test_coordinate_service_metric_alignment() -> None:
 
 def test_buildings_roads_terrain_environment_and_glb_export(tmp_path: Path) -> None:
     ds = _fixture_dataset(with_dem=True)
-    cfg = Settings(local_models_dir=str(tmp_path / "models"), terrain_grid_resolution=10)
+    cfg = Settings(
+        local_models_dir=str(tmp_path / "models"),
+        local_temp_dir=str(tmp_path / "tmp"),
+        storage_primary_backend="local",
+        storage_allow_local_fallback=True,
+        terrain_grid_resolution=10,
+    )
     storage = StorageService(cfg)
 
     manifest = run_3d_generation_pipeline(
@@ -245,7 +251,13 @@ def test_buildings_roads_terrain_environment_and_glb_export(tmp_path: Path) -> N
 
 def test_missing_dem_uses_flat_ground_fallback(tmp_path: Path) -> None:
     ds = _fixture_dataset(with_dem=False)
-    cfg = Settings(local_models_dir=str(tmp_path / "models"), terrain_grid_resolution=8)
+    cfg = Settings(
+        local_models_dir=str(tmp_path / "models"),
+        local_temp_dir=str(tmp_path / "tmp"),
+        storage_primary_backend="local",
+        storage_allow_local_fallback=True,
+        terrain_grid_resolution=8,
+    )
     manifest = run_3d_generation_pipeline(
         dataset=ds,
         project_id="proj-2",
@@ -262,18 +274,20 @@ def test_missing_dem_uses_flat_ground_fallback(tmp_path: Path) -> None:
 def test_storage_service_s3_upload_when_configured(tmp_path: Path) -> None:
     cfg = Settings(
         local_models_dir=str(tmp_path / "models"),
-        s3_endpoint_url="http://minio:9000",
-        s3_access_key="minioadmin",
-        s3_secret_key="minioadmin",
+        local_temp_dir=str(tmp_path / "tmp"),
+        s3_endpoint_url="http://127.0.0.1:9000",
+        s3_access_key="test-key",
+        s3_secret_key="test-secret",
         s3_bucket_name="geotwin-test",
     )
     mock_client = MagicMock()
+    mock_client.head_object.return_value = {"ContentLength": 12, "ETag": '"abc"'}
     with patch("app.services.storage_service.boto3.client", return_value=mock_client):
         storage = StorageService(cfg)
         backend, ref = storage.save_glb("job-s3", b"glTF\x02\x00\x00\x00test")
-    assert backend == "s3"
-    assert ref == "s3://geotwin-test/models/job-s3/scene.glb"
-    mock_client.put_object.assert_called_once()
+    assert backend == "rustfs"
+    assert ref == "models/job-s3/scene.glb"
+    mock_client.upload_fileobj.assert_called_once()
 
 
 def test_api_3d_generation_endpoints_success_and_missing_dataset(client: TestClient, tmp_path: Path) -> None:
