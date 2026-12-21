@@ -17,6 +17,7 @@ from app.services.reconstruction.alignment_service import (
     compare_with_reference_geometry,
     compute_similarity_transform,
 )
+
 from app.services.reconstruction.lidar_processor import (
     PointCloudProcessingError,
     inspect_point_cloud_file,
