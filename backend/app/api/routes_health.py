@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends
 
 from app.core.config import Settings, get_settings
 from app.schemas.health import HealthResponse, ReadinessResponse
-from app.services.health_service import check_database, check_redis
+from app.services.health_service import check_database, check_redis, check_storage
+from app.services.storage_service import StorageService
 
 router = APIRouter(prefix="/api/v1/health", tags=["health"])
 
@@ -25,12 +26,23 @@ def get_health(settings: Settings = Depends(get_settings)) -> HealthResponse:
 def get_readiness(settings: Settings = Depends(get_settings)) -> ReadinessResponse:
     db_check = check_database(settings)
     redis_check = check_redis(settings)
-    overall = "ready" if (db_check.status == "ok" and redis_check.status == "ok") else "degraded"
+    storage_check = check_storage(settings)
+    overall = (
+        "ready"
+        if (db_check.status == "ok" and redis_check.status == "ok" and storage_check.status == "ok")
+        else "degraded"
+    )
     return ReadinessResponse(
         status=overall,
         checks={
             "database": db_check,
             "redis": redis_check,
+            "storage": storage_check,
         },
         timestamp=datetime.now(timezone.utc),
     )
+
+
+@router.get("/storage", summary="RustFS object storage statistics")
+def get_storage_stats(settings: Settings = Depends(get_settings)) -> dict:
+    return StorageService(settings).get_storage_stats()

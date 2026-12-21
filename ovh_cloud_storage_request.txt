@@ -1,0 +1,23 @@
+Subject: Request for OVHcloud Object Storage (S3-Compatible) Access – GeoTwin 3D
+
+Hi,
+
+I am requesting access to OVHcloud Object Storage (S3-compatible) for the GeoTwin 3D Automated Digital Twin Generation Platform. Below are the key technical reasons:
+
+1. Large Geospatial & 3D Asset Sizes
+   GeoTwin 3D stores uploaded GeoJSON files, PDF site plans, reference images, and generated 3D GLB models. Upcoming Phase 5 (LiDAR .las/.laz, .ply point clouds, and photogrammetry image sets) will significantly increase file sizes beyond what local machine storage can sustain.
+
+2. Ready S3-Compatible Integration (Zero Code Rewrite)
+   The backend storage layer is already built using an S3-compatible API (currently verified locally with RustFS). Moving to OVHcloud only requires updating environment configuration (endpoint, bucket, and credentials).
+
+3. Durability & Multi-Environment Access
+   Local Docker/disk storage is tied to a single machine and is not suitable for shared team testing, staging, or production. OVHcloud provides persistent, redundant storage accessible across environments.
+
+4. Stateless Backend & Clean Database Design
+   Keeping large binaries in OVHcloud prevents bloating PostgreSQL/PostGIS and avoids permanent duplicate files on the application server, while supporting streaming multipart uploads for large files.
+
+5. Security & Private Access Control
+   Buckets remain strictly private with credentials kept on the backend only, along with integrity checks (SHA-256) and controlled access.
+
+Thanks,
+Rishik-Intern

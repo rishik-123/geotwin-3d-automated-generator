@@ -64,13 +64,20 @@ def parse_levels(raw_levels: Any) -> Optional[float]:
 
 
 def build_overpass_query(bbox: list[float], timeout_seconds: int = 25) -> str:
-    """Build Overpass QL query for full locality: buildings, roads/paths, water, parks, POIs, and trees."""
+    """Build Overpass QL query for full locality: buildings, stadiums, roads/paths, water, parks, POIs, and trees."""
     min_lon, min_lat, max_lon, max_lat = bbox
     bbox_str = f"{min_lat},{min_lon},{max_lat},{max_lon}"
     return (
         f"[out:json][timeout:{timeout_seconds}];\n"
         f"(\n"
         f'  way["building"]({bbox_str});\n'
+        f'  relation["building"]({bbox_str});\n'
+        f'  way["building:part"]({bbox_str});\n'
+        f'  way["leisure"="stadium"]({bbox_str});\n'
+        f'  relation["leisure"="stadium"]({bbox_str});\n'
+        f'  way["leisure"="sports_centre"]({bbox_str});\n'
+        f'  way["amenity"="place_of_worship"]({bbox_str});\n'
+        f'  way["amenity"="hospital"]({bbox_str});\n'
         f'  way["highway"]({bbox_str});\n'
         f'  way["natural"="water"]({bbox_str});\n'
         f'  way["waterway"]({bbox_str});\n'
@@ -81,6 +88,8 @@ def build_overpass_query(bbox: list[float], timeout_seconds: int = 25) -> str:
         f'  node["amenity"="clinic"]({bbox_str});\n'
         f'  node["amenity"="place_of_worship"]({bbox_str});\n'
         f'  node["amenity"="school"]({bbox_str});\n'
+        f'  node["leisure"="stadium"]({bbox_str});\n'
+        f'  node["tourism"]({bbox_str});\n'
         f'  node["natural"="tree"]({bbox_str});\n'
         f");\n"
         f"out geom;\n"
@@ -119,7 +128,7 @@ class OverpassOSMProvider(OSMProvider):
 
     def fetch_area_features(self, bbox: list[float]) -> OSMRawResult:
         rounded_bbox = [round(c, 6) for c in bbox]
-        cache_key = f"geotwin:overpass:v2:{hashlib.sha256(str(rounded_bbox).encode()).hexdigest()}"
+        cache_key = f"geotwin:overpass:v3:{hashlib.sha256(str(rounded_bbox).encode()).hexdigest()}"
         cached_payload = self._cache.get_json(cache_key)
         if cached_payload is not None:
             return OSMRawResult(

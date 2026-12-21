@@ -1,7 +1,7 @@
 """GLB export, post-export validation, and generation manifest creation."""
 
 import io
-from typing import Any
+from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 import trimesh
@@ -12,7 +12,7 @@ from app.services.generation.environment_generator import EnvironmentGenerationR
 from app.services.generation.mesh_assembler import SceneAssemblyStats
 from app.services.generation.road_generator import RoadGenerationResult
 from app.services.generation.terrain_generator import TerrainGenerationResult
-from app.services.storage_service import StorageService
+from app.services.storage_service import StorageService, StoredObjectMetadata, sanitize_filename
 
 
 class GLBExportError(RuntimeError):
@@ -44,6 +44,9 @@ class GenerationManifest(BaseModel):
     export_file_size_bytes: int
     generation_duration_seconds: float
     storage_backend: str
+    storage_bucket: Optional[str] = None
+    object_key: Optional[str] = None
+    sha256: Optional[str] = None
     model_url: str
     labels: list[SceneLabel] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
@@ -56,26 +59,44 @@ def export_and_validate_glb(
     scene: trimesh.Scene,
     storage: StorageService,
     generation_job_id: str,
-) -> tuple[bytes, str, str]:
-    """Export trimesh.Scene to GLB bytes, validate by reloading, and persist via StorageService."""
-    glb_data = scene.export(file_type="glb")
-    if not isinstance(glb_data, (bytes, bytearray)) or len(glb_data) < 20:
-        raise GLBExportError("Exported GLB binary is empty or invalid.")
+    project_id: Optional[str] = None,
+) -> tuple[bytes, StoredObjectMetadata, str]:
+    """
+    Export trimesh.Scene to a temporary GLB file, validate by reloading,
+    stream-upload to RustFS, verify remote size, and auto-clean temporary file.
+    """
+    with storage.temp_workspace(prefix="glb_") as tmp_dir:
+        tmp_glb = tmp_dir / "scene.glb"
+        glb_data = scene.export(file_type="glb")
+        if not isinstance(glb_data, (bytes, bytearray)) or len(glb_data) < 20:
+            raise GLBExportError("Exported GLB binary is empty or invalid.")
 
-    glb_bytes = bytes(glb_data)
-    if glb_bytes[:4] != b"glTF":
-        raise GLBExportError("Exported file does not have a valid glTF binary header.")
+        glb_bytes = bytes(glb_data)
+        if glb_bytes[:4] != b"glTF":
+            raise GLBExportError("Exported file does not have a valid glTF binary header.")
 
-    try:
-        reloaded = trimesh.load(io.BytesIO(glb_bytes), file_type="glb")
-        if isinstance(reloaded, trimesh.Scene) and len(reloaded.geometry) == 0:
-            raise GLBExportError("Reloaded GLB scene contains zero geometries.")
-    except Exception as exc:
-        raise GLBExportError(f"Post-export GLB validation failed: {exc}") from exc
+        tmp_glb.write_bytes(glb_bytes)
 
-    backend_type, _ref = storage.save_glb(generation_job_id, glb_bytes)
+        try:
+            reloaded = trimesh.load(str(tmp_glb), file_type="glb")
+            if isinstance(reloaded, trimesh.Scene) and len(reloaded.geometry) == 0:
+                raise GLBExportError("Reloaded GLB scene contains zero geometries.")
+        except Exception as exc:
+            raise GLBExportError(f"Post-export GLB validation failed: {exc}") from exc
+
+        safe_job = sanitize_filename(generation_job_id)
+        meta = storage.upload_file(
+            object_key=f"models/{safe_job}/scene.glb",
+            file_path=tmp_glb,
+            content_type="model/gltf-binary",
+            original_filename=f"{safe_job}.glb",
+            resource_type="glb_model",
+            project_id=project_id,
+            job_id=generation_job_id,
+        )
+
     model_url = f"/api/v1/jobs/{generation_job_id}/model"
-    return glb_bytes, backend_type, model_url
+    return glb_bytes, meta, model_url
 
 
 def build_generation_manifest(
@@ -91,7 +112,7 @@ def build_generation_manifest(
     assembly: SceneAssemblyStats,
     export_size_bytes: int,
     duration_seconds: float,
-    storage_backend: str,
+    storage_meta: StoredObjectMetadata,
     model_url: str,
     extra_labels: list[SceneLabel] | None = None,
 ) -> GenerationManifest:
@@ -149,7 +170,10 @@ def build_generation_manifest(
         total_faces=assembly.total_faces,
         export_file_size_bytes=export_size_bytes,
         generation_duration_seconds=round(duration_seconds, 3),
-        storage_backend=storage_backend,
+        storage_backend=storage_meta.storage_backend,
+        storage_bucket=storage_meta.bucket,
+        object_key=storage_meta.object_key,
+        sha256=storage_meta.sha256,
         model_url=model_url,
         labels=labels[:150],
         warnings=warnings,

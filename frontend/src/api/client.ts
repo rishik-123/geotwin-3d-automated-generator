@@ -8,6 +8,10 @@ import type {
   JobResponse,
   ProjectSummary,
   ReadinessResponse,
+  ReconstructionAssetRecord,
+  ReconstructionConfig,
+  ReconstructionMode,
+  ReconstructionSessionResponse,
   ResourceRecord,
   ResourceSessionResponse,
   UnifiedGeographicDataset,
@@ -105,5 +109,36 @@ export const apiClient = {
   generate3DFromSession: (sessionId: string) =>
     request<JobResponse>(`/api/v1/resources/sessions/${sessionId}/generate-3d`, {
       method: "POST",
+    }),
+  createReconstructionSession: (project_name: string, mode: ReconstructionMode) =>
+    request<ReconstructionSessionResponse>("/api/v1/reconstruction/sessions", {
+      method: "POST",
+      body: JSON.stringify({ project_name, mode }),
+    }),
+  listReconstructionSessions: () =>
+    request<ReconstructionSessionResponse[]>("/api/v1/reconstruction/sessions"),
+  getReconstructionSession: (sessionId: string) =>
+    request<ReconstructionSessionResponse>(`/api/v1/reconstruction/sessions/${sessionId}`),
+  uploadReconstructionAssets: async (
+    sessionId: string,
+    role: "point_cloud" | "image" | "reference_geometry",
+    files: File[]
+  ): Promise<ReconstructionAssetRecord[]> => {
+    const fd = new FormData();
+    fd.append("role", role);
+    files.forEach((f) => fd.append("files", f));
+    const res = await fetch(`${API_BASE}/api/v1/reconstruction/sessions/${sessionId}/upload`, {
+      method: "POST",
+      body: fd,
+    });
+    if (!res.ok) {
+      throw new Error((await res.text()) || `HTTP ${res.status}`);
+    }
+    return res.json() as Promise<ReconstructionAssetRecord[]>;
+  },
+  runReconstruction: (sessionId: string, config: ReconstructionConfig) =>
+    request<ReconstructionSessionResponse>(`/api/v1/reconstruction/sessions/${sessionId}/run`, {
+      method: "POST",
+      body: JSON.stringify(config),
     }),
 };

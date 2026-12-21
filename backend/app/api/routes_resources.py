@@ -14,6 +14,7 @@ from app.schemas.resource import (
 )
 from app.services.job_store import job_store
 from app.services.resources.resource_integration_service import resource_service
+from app.services.storage_service import StorageError
 from app.services.worker import execute_3d_generation_job
 
 router = APIRouter(prefix="/api/v1/resources", tags=["resources"])
@@ -61,6 +62,8 @@ async def upload_resources(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        except StorageError as exc:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
     return uploaded
 
 
