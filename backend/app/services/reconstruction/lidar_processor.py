@@ -274,7 +274,10 @@ def load_and_process_point_cloud(
     # Ground/non-ground classification
     classification_stats: dict[str, int] = {}
     classification_method: Optional[str] = None
-    if meta.has_classification and meta.source_classifications:
+    meaningful_source_classes = {
+        k: v for k, v in meta.source_classifications.items() if k not in {"never_classified", "unclassified"}
+    }
+    if meta.has_classification and meaningful_source_classes:
         classification_stats = dict(meta.source_classifications)
         classification_method = "source_asprs_classification"
     elif config.run_ground_segmentation and filtered_count >= 50:
