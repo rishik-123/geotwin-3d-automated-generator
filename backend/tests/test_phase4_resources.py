@@ -204,10 +204,12 @@ def test_end_to_end_mode_a_resources_to_glb(client: TestClient) -> None:
     test_cfg = get_settings().model_copy(
         update={"storage_primary_backend": "local", "storage_allow_local_fallback": True}
     )
-    with patch("app.api.routes_resources.get_settings", return_value=test_cfg), patch(
-        "app.services.worker.get_settings", return_value=test_cfg
-    ), patch("app.api.routes_jobs.get_settings", return_value=test_cfg):
-        _run_mode_a_e2e_assertions(client)
+    client.app.dependency_overrides[get_settings] = lambda: test_cfg
+    try:
+        with patch("app.services.worker.get_settings", return_value=test_cfg):
+            _run_mode_a_e2e_assertions(client)
+    finally:
+        client.app.dependency_overrides.pop(get_settings, None)
 
 
 def _run_mode_a_e2e_assertions(client: TestClient) -> None:
