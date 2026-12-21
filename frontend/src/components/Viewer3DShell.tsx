@@ -177,12 +177,15 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
     ctrl.update();
   };
 
-  // Cap DOM <Html> labels to 25 prioritized landmarks to keep 60 FPS without DOM thrashing
+  // Prioritize landmarks, stadiums, hospitals, religious places, parks, then named buildings (up to 65 readable screen-space pills)
   const labels: SceneLabel[] = useMemo(() => {
     const raw = manifest?.labels ?? [];
-    const prioritized = raw.filter((l) => PRIORITY_CATEGORIES.has(l.category));
-    const others = raw.filter((l) => !PRIORITY_CATEGORIES.has(l.category));
-    return [...prioritized, ...others].slice(0, 25);
+    const isPriority = (l: SceneLabel) =>
+      PRIORITY_CATEGORIES.has(l.category) ||
+      /stadium|hospital|station|masjid|temple|church|college|school|garden|park/i.test(l.text);
+    const prioritized = raw.filter(isPriority);
+    const others = raw.filter((l) => !isPriority(l));
+    return [...prioritized, ...others].slice(0, 65);
   }, [manifest?.labels]);
 
   return (
@@ -270,7 +273,7 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
             </mesh>
           )}
 
-          {/* Floating 3D Locality Labels */}
+          {/* Floating 3D Locality Labels (crisp screen-space pills) */}
           {sceneObj &&
             visibility.labels &&
             labels.map((lbl, idx) => (
@@ -278,11 +281,10 @@ export function Viewer3DShell({ modelUrl, projectName, manifest, jobStatus }: Pr
                 key={`${lbl.text}-${idx}`}
                 position={lbl.position}
                 center
-                distanceFactor={280}
-                occlude={false}
+                zIndexRange={[10, 0]}
               >
                 <div
-                  className={`pointer-events-none whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-semibold shadow-lg backdrop-blur-sm ${labelBadgeClasses(
+                  className={`pointer-events-none whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-semibold shadow-md backdrop-blur-sm ${labelBadgeClasses(
                     lbl.category
                   )}`}
                 >

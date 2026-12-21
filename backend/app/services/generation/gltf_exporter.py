@@ -116,6 +116,16 @@ def build_generation_manifest(
                 seen_labels.add(lbl.text)
                 labels.append(lbl)
 
+    # Prioritize major landmarks/institutions/stadiums/parks first, then other named buildings
+    priority_cats = {"religious", "hospital", "park", "heritage", "commercial"}
+    labels.sort(
+        key=lambda l: (
+            0
+            if (l.category in priority_cats or any(k in l.text.lower() for k in ("stadium", "hospital", "station", "masjid", "temple", "church", "college", "school", "garden")))
+            else 1
+        )
+    )
+
     return GenerationManifest(
         project_id=project_id,
         dataset_job_id=dataset_job_id,
@@ -141,7 +151,7 @@ def build_generation_manifest(
         generation_duration_seconds=round(duration_seconds, 3),
         storage_backend=storage_backend,
         model_url=model_url,
-        labels=labels[:120],
+        labels=labels[:150],
         warnings=warnings,
         skipped_features=skipped,
         provenance_summary={
