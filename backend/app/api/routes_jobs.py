@@ -1,10 +1,14 @@
 """Generation job endpoints."""
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
 
+from app.core.config import Settings, get_settings
 from app.schemas.job import JobCreateRequest, JobResponse
+from app.services.generation.gltf_exporter import GenerationManifest
 from app.services.job_store import job_store
-from app.services.worker import execute_generation_job
+from app.services.storage_service import StorageService
+from app.services.unified_geo import UnifiedGeographicDataset
+from app.services.worker import execute_3d_generation_job, execute_generation_job
 
 router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 
@@ -27,3 +31,87 @@ def get_generation_job(job_id: str) -> JobResponse:
     if not job:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Generation job not found")
     return job
+
+
+@router.get(
+    "/{job_id}/dataset",
+    response_model=UnifiedGeographicDataset,
+    summary="Get validated unified geographic dataset (GeoJSON + terrain metadata) for a job",
+)
+def get_job_dataset(job_id: str) -> UnifiedGeographicDataset:
+    job = job_store.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Generation job not found")
+    dataset = job_store.get_dataset(job_id)
+    if not dataset:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No geographic dataset available for this job yet.",
+        )
+    return dataset
+
+
+@router.post("/{job_id}/retry", response_model=JobResponse, status_code=status.HTTP_202_ACCEPTED, summary="Retry a failed job")
+def retry_generation_job(job_id: str, background_tasks: BackgroundTasks) -> JobResponse:
+    result = job_store.prepare_retry(job_id)
+    if not result:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Generation job not found")
+    updated_job, orig_payload = result
+    background_tasks.add_task(execute_generation_job, job_store, updated_job.id, orig_payload)
+    return updated_job
+
+
+@router.post(
+    "/{dataset_job_id}/generate-3d",
+    response_model=JobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Generate 3D GLB twin from an existing validated geographic dataset",
+)
+def trigger_3d_generation(dataset_job_id: str, background_tasks: BackgroundTasks) -> JobResponse:
+    dataset_job = job_store.get_job(dataset_job_id)
+    if not dataset_job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Source dataset job not found")
+    dataset = job_store.get_dataset(dataset_job_id)
+    if not dataset:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Source job does not have a validated geographic dataset yet.",
+        )
+    gen_job = job_store.create_3d_generation_job(dataset_job)
+    background_tasks.add_task(execute_3d_generation_job, job_store, gen_job.id, dataset_job_id)
+    return gen_job
+
+
+@router.get(
+    "/{job_id}/manifest",
+    response_model=GenerationManifest,
+    summary="Get 3D generation manifest, statistics, and warnings",
+)
+def get_generation_manifest(job_id: str) -> GenerationManifest:
+    job = job_store.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Generation job not found")
+    manifest = job_store.get_manifest(job_id)
+    if not manifest:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No 3D generation manifest available.")
+    return manifest
+
+
+@router.get(
+    "/{job_id}/model",
+    summary="Download generated 3D GLB model binary",
+    responses={200: {"content": {"model/gltf-binary": {}}}},
+)
+def get_generated_model(job_id: str) -> Response:
+    job = job_store.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Generation job not found")
+    settings: Settings = get_settings()
+    glb_bytes = StorageService(settings).load_glb(job_id)
+    if not glb_bytes:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Generated GLB model not found.")
+    return Response(
+        content=glb_bytes,
+        media_type="model/gltf-binary",
+        headers={"Content-Disposition": f'inline; filename="{job_id}.glb"'},
+    )
