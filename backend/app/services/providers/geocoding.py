@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod
 import hashlib
+import re
 import time
 from typing import Optional
 
