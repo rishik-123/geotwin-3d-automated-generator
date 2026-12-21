@@ -60,10 +60,10 @@ def test_successful_geocoding_and_redis_cache() -> None:
     assert first.cached is False
     assert first.ambiguous is False
     assert len(first.candidates) == 1
-    # Locality expansion ensures at least ~700m x 700m extent
+    # Locality expansion ensures at least ~500m x 500m extent
     b = first.candidates[0].bbox
-    assert (b[2] - b[0]) >= 0.006
-    assert (b[3] - b[1]) >= 0.006
+    assert (b[2] - b[0]) >= 0.004
+    assert (b[3] - b[1]) >= 0.004
 
     second = provider.search("Horniman Circle Mumbai")
     assert second.cached is True

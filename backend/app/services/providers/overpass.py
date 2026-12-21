@@ -77,9 +77,10 @@ def build_overpass_query(bbox: list[float], timeout_seconds: int = 25) -> str:
         f'  way["leisure"="park"]({bbox_str});\n'
         f'  way["landuse"="park"]({bbox_str});\n'
         f'  way["landuse"="grass"]({bbox_str});\n'
-        f'  node["amenity"]({bbox_str});\n'
-        f'  node["historic"]({bbox_str});\n'
-        f'  node["tourism"]({bbox_str});\n'
+        f'  node["amenity"="hospital"]({bbox_str});\n'
+        f'  node["amenity"="clinic"]({bbox_str});\n'
+        f'  node["amenity"="place_of_worship"]({bbox_str});\n'
+        f'  node["amenity"="school"]({bbox_str});\n'
         f'  node["natural"="tree"]({bbox_str});\n'
         f");\n"
         f"out geom;\n"

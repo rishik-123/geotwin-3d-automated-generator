@@ -45,8 +45,8 @@ class GeocodingProvider(ABC):
         raise NotImplementedError
 
 
-def _ensure_locality_bbox(bbox: list[float], min_half_span_deg: float = 0.0032) -> list[float]:
-    """Ensure the geocoded bounding box covers at least a ~700m x 700m locality around the center."""
+def _ensure_locality_bbox(bbox: list[float], min_half_span_deg: float = 0.0022) -> list[float]:
+    """Ensure the geocoded bounding box covers at least a ~500m x 500m locality around the center."""
     min_lon, min_lat, max_lon, max_lat = bbox
     half_lon = max((max_lon - min_lon) / 2.0, min_half_span_deg)
     half_lat = max((max_lat - min_lat) / 2.0, min_half_span_deg)
@@ -66,7 +66,7 @@ def _nominatim_bbox_to_wgs84(raw_bbox: Optional[list[str]], lat: float, lon: flo
         south, north, west, east = (float(x) for x in raw_bbox)
         if west < east and south < north:
             return _ensure_locality_bbox([west, south, east, north])
-    delta = 0.0032
+    delta = 0.0022
     return [round(lon - delta, 6), round(lat - delta, 6), round(lon + delta, 6), round(lat + delta, 6)]
 
 
