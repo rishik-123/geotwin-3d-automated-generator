@@ -252,9 +252,17 @@ export function Viewer3DShell({
     const named = candidates
       .filter((f) => f.name.trim().length > 0 && !isUnnamed(f.name))
       .sort((a, b) => a.name.localeCompare(b.name));
-    if (named.length >= 2) return named.slice(0, 250);
-    return candidates.slice(0, 100);
-  }, [featureIndex]);
+    const baseList = named.length >= 2 ? named.slice(0, 250) : candidates.slice(0, 100);
+    // Always preserve manually clicked Set Start / Set Dest / Selected building in dropdown
+    const extraIds = [startFeatureId, endFeatureId, selectedFeature?.id].filter(Boolean) as string[];
+    for (const eid of extraIds) {
+      if (!baseList.some((f) => f.id === eid)) {
+        const found = candidates.find((f) => f.id === eid);
+        if (found) baseList.unshift(found);
+      }
+    }
+    return baseList;
+  }, [featureIndex, startFeatureId, endFeatureId, selectedFeature]);
 
   const gpsAlignedXZ = useMemo(() => {
     if (!gpsEnabled || !gpsReading || !manifest || !hasGeographicReference(manifest)) return null;
