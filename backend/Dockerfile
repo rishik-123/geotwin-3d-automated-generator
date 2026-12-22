@@ -27,7 +27,8 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
+    && pip install --no-cache-dir -r requirements.txt \
     && python -c "import open3d, pycolmap, laspy, cv2, rasterio, geopandas, trimesh, fitz, psycopg, boto3; print('ALL_IMPORTS_OK')"
 
 COPY app ./app

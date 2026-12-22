@@ -20,7 +20,9 @@ services:
       retries: 10
 
   redis:
-    image: redis:7-alpine
+    build:
+      context: ./infra/redis
+      dockerfile: Dockerfile
     container_name: geotwin-redis
     ports:
       - "6380:6379"
