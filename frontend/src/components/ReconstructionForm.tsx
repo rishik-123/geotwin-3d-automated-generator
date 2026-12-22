@@ -1,3 +1,6 @@
+/**
+ * Phase 5 Advanced 3D Reconstruction form for uploading LiDAR point clouds (LAS/LAZ/PLY) or photogrammetry image sets.
+ */
 import { useEffect, useState } from "react";
 import { Box, Camera, CheckCircle2, Cloud, Cpu, FileUp, Loader2, AlertTriangle } from "lucide-react";
 import { apiClient } from "../api/client";

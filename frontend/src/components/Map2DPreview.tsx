@@ -1,3 +1,6 @@
+/**
+ * Interactive 2D Leaflet map preview rendering AOI bounding boxes and acquired building/road/park/water GeoJSON layers.
+ */
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import type { UnifiedGeographicDataset } from "../types/api";

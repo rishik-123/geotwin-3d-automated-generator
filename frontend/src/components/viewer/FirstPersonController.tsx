@@ -1,3 +1,7 @@
+/**
+ * Ground-level First-Person navigation controller (WASD/Arrows, mouse look, terrain following, and building collision).
+ * Pre-caches scene meshes on load to avoid per-frame scene traversal overhead.
+ */
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { PointerLockControls } from "@react-three/drei";

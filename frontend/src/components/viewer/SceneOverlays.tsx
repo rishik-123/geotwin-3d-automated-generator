@@ -1,3 +1,6 @@
+/**
+ * 3D viewer overlays for selected building highlights, A* / GraphHopper navigation routes, and aligned GPS markers.
+ */
 import { useMemo } from "react";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
