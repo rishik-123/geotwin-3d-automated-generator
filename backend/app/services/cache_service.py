@@ -61,6 +61,25 @@ class CacheService:
             logger.warning("Redis SETEX failed for key %s: %s", key, exc)
             return False
 
+    def acquire_lock(self, key: str, ttl_seconds: int = 300) -> bool:
+        """Acquire a non-blocking distributed Redis lock to prevent duplicate job execution."""
+        client = self._get_client()
+        if client is None:
+            return True
+        try:
+            return bool(client.set(key, "1", nx=True, ex=ttl_seconds))
+        except Exception:
+            return True
+
+    def release_lock(self, key: str) -> None:
+        client = self._get_client()
+        if client is None:
+            return
+        try:
+            client.delete(key)
+        except Exception:
+            pass
+
     def enforce_rate_limit(self, provider_key: str, min_interval_seconds: float = 1.0) -> None:
         """Ensure minimum interval between outbound requests to a rate-limited provider."""
         with self._rate_lock:
