@@ -99,24 +99,7 @@ export default function App() {
         // ignore transient poll errors
       }
     }, 300);
-    if (isStandaloneFp) {
-    return (
-      <div className="min-h-screen bg-slate-950 p-2 text-slate-100">
-        <Viewer3DShell
-          modelUrl={fpJob?.model_url ?? fpModelUrl}
-          projectName={fpJob?.project_name ?? fpProjectName}
-          jobId={fpJobId}
-          manifest={fpJob?.generation_manifest ?? null}
-          dataset={fpDataset}
-          jobStatus={fpJob?.status ?? "completed"}
-          initialCameraMode="first_person"
-          fullPage
-        />
-      </div>
-    );
-  }
-
-  return () => clearInterval(timer);
+    return () => clearInterval(timer);
   }, [selectedJob]);
 
   useEffect(() => {

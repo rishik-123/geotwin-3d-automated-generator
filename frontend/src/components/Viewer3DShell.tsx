@@ -467,6 +467,7 @@ export function Viewer3DShell({
         pathXZ: [],
         distanceMeters: 0,
         nodeCount: 0,
+        algorithm: "A*",
         reason: "Select both a valid start and destination feature.",
       });
       return;
