@@ -4,15 +4,18 @@
 
 ---
 
-## Key Capabilities
+## Key Capabilities (Phases 1–8)
 
-| Workflow | Inputs | Output |
+| Phase / Workflow | Inputs | Output |
 | --- | --- | --- |
-| **Mode A — With Resources** | `.geojson` / `.json`, `.pdf` site plans (vector/text/OCR), reference images (`.jpg`, `.png`) | Validated & georeferenced `UnifiedGeographicDataset` → textured/procedural 3D GLB |
-| **Mode B — Without Resources** | Location name or address (Nominatim geocoding + interactive AOI confirmation) | OSM buildings, roads, paths, parks, water + Copernicus DEM → 3D GLB |
+| **Phase 1 — Platform Foundation** | Admin Dashboard UI, FastAPI contracts, Docker Compose | Health/readiness APIs, background job state machine (`queued` → `running` → `completed`/`failed`), 3D viewer shell |
+| **Phase 2 — Geographic Data Acquisition (Mode B)** | Location name or address (Nominatim geocoding + AOI confirmation) | OSM buildings, roads, pedestrian paths, parks, water + Copernicus DEM → `UnifiedGeographicDataset` in PostGIS + 2D Leaflet preview |
+| **Phase 3 — Procedural 3D Generation** | Validated `UnifiedGeographicDataset` + DEM | Local metric UTM alignment, extruded buildings, terrain-draped roads, terrain mesh, materials, and validated `.glb` export |
+| **Phase 4 — Resource-Based Generation (Mode A)** | `.geojson` / `.json`, `.pdf` site plans (vector/text/OCR), reference images (`.jpg`, `.png`) | Georeferenced & conflict-resolved `UnifiedGeographicDataset` → procedural 3D GLB |
 | **Phase 5 — LiDAR & Photogrammetry** | `.las`, `.laz`, `.ply` point clouds, overlapping photos (COLMAP), or `.glb`/`.obj`/`.ply` reference models | Poisson / Ball-Pivoting / Alpha-Shape mesh → validated 3D GLB |
 | **Phase 6 — Interactive 3D & FPP Viewer** | Generated GLB + manifest + `UnifiedGeographicDataset` | Orbit & First-Person (WASD/mouse-look, collision, terrain following), search, A* / GraphHopper routing, GPS |
-| **Phase 7 & 8 — Persistence & Operations** | PostgreSQL/PostGIS, Redis, RustFS S3 object storage | Persistent projects/jobs/logs, quality reports, bounded retries, private S3 storage |
+| **Phase 7 — Persistence & Project Management** | PostgreSQL/PostGIS, Redis, RustFS S3 object storage | Persistent projects/jobs/logs, interrupted-job recovery, bounded retries, detailed quality reports |
+| **Phase 8 — Validation & Deployment Readiness** | End-to-end tests, security/size checks, FPP optimizations | Verified geodetic/security checks, pre-cached FPP navigation, RustFS Compose stack & deployment guide |
 
 ---
 
