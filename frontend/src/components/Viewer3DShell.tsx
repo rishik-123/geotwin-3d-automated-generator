@@ -36,7 +36,7 @@ import type {
   SceneLabel,
   UnifiedGeographicDataset,
 } from "../types/api";
-import { hasGeographicReference, lonLatToLocalXZ } from "../utils/geoCoords";
+import { hasGeographicReference, localXZToLonLat, lonLatToLocalXZ } from "../utils/geoCoords";
 import { buildRoadGraph, findShortestRoute, type RouteResult } from "../utils/roadGraph";
 import { buildFeatureIndex, findFeatureAtPoint, searchFeatures, type IndexedFeature } from "../utils/sceneIndex";
 import { FirstPersonController } from "./viewer/FirstPersonController";
@@ -142,14 +142,17 @@ const PRIORITY_CATEGORIES = new Set(["religious", "hospital", "park", "heritage"
 function CameraFlyHelper({
   flyTo,
   controlsRef,
+  cameraXZRef,
   onDone,
 }: {
   flyTo: { pos: THREE.Vector3; target: THREE.Vector3 } | null;
   controlsRef: React.MutableRefObject<OrbitControlsImpl | null>;
+  cameraXZRef: React.MutableRefObject<[number, number]>;
   onDone: () => void;
 }) {
   const { camera } = useThree();
   useFrame(() => {
+    cameraXZRef.current = [camera.position.x, camera.position.z];
     if (!flyTo || !controlsRef.current) return;
     camera.position.lerp(flyTo.pos, 0.14);
     controlsRef.current.target.lerp(flyTo.target, 0.14);
@@ -177,6 +180,7 @@ export function Viewer3DShell({
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const cameraXZRef = useRef<[number, number]>([0, 0]);
 
   const [sceneObj, setSceneObj] = useState<THREE.Group | null>(null);
   const [loadingPct, setLoadingPct] = useState<number | null>(null);
@@ -486,9 +490,10 @@ export function Viewer3DShell({
   };
 
   const handleCalculateRoute = async () => {
-    const startFeat = routableFeatures.find((f) => f.id === startFeatureId);
+    const isCurrentCam = startFeatureId === "__current_camera__";
+    const startFeat = isCurrentCam ? null : routableFeatures.find((f) => f.id === startFeatureId);
     const endFeat = routableFeatures.find((f) => f.id === endFeatureId);
-    if (!startFeat || !endFeat) {
+    if ((!isCurrentCam && !startFeat) || !endFeat) {
       setRouteResult({
         found: false,
         pathXZ: [],
@@ -500,17 +505,37 @@ export function Viewer3DShell({
       return;
     }
 
+    const startXZ: [number, number] = isCurrentCam ? cameraXZRef.current : startFeat!.centerXZ;
+    const startLonLat: [number, number] | null = isCurrentCam
+      ? manifest
+        ? localXZToLonLat(startXZ[0], startXZ[1], manifest)
+        : null
+      : startFeat!.lonLat;
+
     // 1. Run local A* on the densified OSM road + pedestrian footpath graph first
-    const localRes = findShortestRoute(roadGraph, startFeat.centerXZ, endFeat.centerXZ);
+    const localRes = findShortestRoute(roadGraph, startXZ, endFeat.centerXZ);
     if (localRes.found) {
-      setRouteResult(localRes);
+      const firstPt = localRes.pathXZ[0];
+      const prependStart =
+        isCurrentCam &&
+        firstPt &&
+        Math.hypot(firstPt[0] - startXZ[0], firstPt[1] - startXZ[1]) > 2.0;
+      setRouteResult(
+        prependStart
+          ? {
+              ...localRes,
+              pathXZ: [startXZ, ...localRes.pathXZ],
+              nodeCount: localRes.pathXZ.length + 1,
+            }
+          : localRes
+      );
       return;
     }
 
     // 2. Fallback to GraphHopper pedestrian routing if local OSM paths are disconnected
-    if (startFeat.lonLat && endFeat.lonLat && manifest) {
+    if (startLonLat && endFeat.lonLat && manifest) {
       try {
-        const gh = await apiClient.computeWalkingRoute(startFeat.lonLat, endFeat.lonLat);
+        const gh = await apiClient.computeWalkingRoute(startLonLat, endFeat.lonLat);
         const pathXZ: [number, number][] = [];
         for (const [lon, lat] of gh.coordinates) {
           const xz = lonLatToLocalXZ(lon, lat, manifest);
@@ -519,9 +544,9 @@ export function Viewer3DShell({
         if (pathXZ.length >= 2) {
           setRouteResult({
             found: true,
-            pathXZ,
+            pathXZ: isCurrentCam ? [startXZ, ...pathXZ] : pathXZ,
             distanceMeters: gh.distance_m,
-            nodeCount: pathXZ.length,
+            nodeCount: pathXZ.length + (isCurrentCam ? 1 : 0),
             algorithm: "A*",
           });
           return;
@@ -885,7 +910,7 @@ export function Viewer3DShell({
             />
           )}
 
-          <CameraFlyHelper flyTo={flyTo} controlsRef={controlsRef} onDone={() => setFlyTo(null)} />
+          <CameraFlyHelper flyTo={flyTo} controlsRef={controlsRef} cameraXZRef={cameraXZRef} onDone={() => setFlyTo(null)} />
 
           <GizmoHelper alignment="bottom-left" margin={[56, 56]}>
             <GizmoViewport axisColors={["#ef4444", "#22c55e", "#3b82f6"]} labelColor="white" />
@@ -1012,6 +1037,7 @@ export function Viewer3DShell({
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] text-white"
               >
                 <option value="">Select start building/POI...</option>
+                <option value="__current_camera__">Current Camera Position</option>
                 {routableFeatures.slice(0, 120).map((f) => (
                   <option key={`s-${f.id}`} value={f.id}>
                     {f.name}
