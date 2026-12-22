@@ -1,3 +1,6 @@
+/**
+ * Indexes buildings, roads, paths, parks, and water features into local 3D coordinates for search, selection, and routing.
+ */
 import type {
   GenerationManifest,
   ReconstructionQualityReport,

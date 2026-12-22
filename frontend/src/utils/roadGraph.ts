@@ -1,3 +1,6 @@
+/**
+ * Builds an undirected weighted road/path graph from UnifiedGeographicDataset and runs A* shortest-path routing.
+ */
 import type { GenerationManifest, UnifiedGeographicDataset } from "../types/api";
 import { lonLatToLocalXZ } from "./geoCoords";
 

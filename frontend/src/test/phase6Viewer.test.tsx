@@ -1,3 +1,6 @@
+/**
+ * Unit tests for Phase 6 coordinate transforms, feature indexing, A* road routing, and Viewer3DShell controls.
+ */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 

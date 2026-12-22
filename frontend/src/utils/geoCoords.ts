@@ -1,3 +1,6 @@
+/**
+ * Transverse Mercator (UTM) and local-metric 3D scene coordinate conversion utilities for the viewer.
+ */
 import type { GenerationManifest } from "../types/api";
 
 const WGS84_A = 6378137.0;

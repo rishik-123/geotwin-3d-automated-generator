@@ -1,3 +1,6 @@
+/**
+ * Shared TypeScript interfaces matching the FastAPI backend Pydantic contracts.
+ */
 export type GenerationMode = "with_resources" | "without_resources";
 export type JobStatus = "queued" | "running" | "completed" | "failed";
 export type LogLevel = "info" | "warning" | "error";
