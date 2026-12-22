@@ -82,6 +82,8 @@ AutomatedGeoTwin/
 
 Run `postgres`, `redis`, and `rustfs` in Docker (`docker compose up -d postgres redis rustfs`), then run the backend and frontend locally:
 
+#### Backend
+
 ```bash
 # Backend
 cd backend
@@ -90,6 +92,8 @@ python -m venv .venv
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
+
+#### Frontend
 
 ```bash
 # Frontend

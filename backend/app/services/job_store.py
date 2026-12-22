@@ -34,6 +34,7 @@ class JobStore:
         self._job_requests: dict[str, JobCreateRequest] = {}
         self._dataset_links: dict[str, str] = {}
         self._datasets: dict[str, Any] = {}
+
         self._manifests: dict[str, Any] = {}
         self._persistence_enabled = True
 
@@ -55,6 +56,7 @@ class JobStore:
                 if j.generation_manifest:
                     self._manifests[jid] = j.generation_manifest
         return recovered
+
 
     def create_project(self, payload: ProjectCreate) -> ProjectSummary:
         now = utc_now()

@@ -116,6 +116,7 @@ def test_real_postgresql_restart_recovery_and_persistence() -> None:
             with_resources=WithResourcesInput(image_filenames=[]),
         )
     )
+    
     store_before.update_job(
         completed_job.id,
         status="completed",

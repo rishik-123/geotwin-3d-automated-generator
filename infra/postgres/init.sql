@@ -25,3 +25,21 @@ CREATE TABLE IF NOT EXISTS generation_jobs (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     completed_at TIMESTAMPTZ
 );
+
+CREATE TABLE IF NOT EXISTS geo_features (
+    id UUID PRIMARY KEY,
+    project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
+    job_id UUID REFERENCES generation_jobs(id) ON DELETE CASCADE,
+    feature_layer VARCHAR(48) NOT NULL,
+    osm_id VARCHAR(64),
+    name VARCHAR(255),
+    category VARCHAR(64),
+    height_source VARCHAR(32),
+    properties JSONB NOT NULL DEFAULT '{}'::jsonb,
+    provenance JSONB NOT NULL DEFAULT '{}'::jsonb,
+    geom geometry(Geometry, 4326) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_geo_features_geom ON geo_features USING GIST (geom);
+CREATE INDEX IF NOT EXISTS idx_geo_features_job_id ON geo_features (job_id);
