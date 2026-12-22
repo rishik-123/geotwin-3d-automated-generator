@@ -137,7 +137,7 @@ function labelBadgeClasses(category: string): string {
   }
 }
 
-const PRIORITY_CATEGORIES = new Set(["religious", "hospital", "park", "heritage"]);
+const PRIORITY_CATEGORIES = new Set(["religious", "hospital", "park", "heritage", "stadium"]);
 
 function CameraFlyHelper({
   flyTo,
@@ -245,7 +245,7 @@ export function Viewer3DShell({
     return best && bestD <= 150 * 150 ? best : sceneCenterXZ;
   }, [roadGraph, sceneCenterXZ]);
 
-  // Prioritize named buildings/POIs/parks in Route Planner so users see real names instead of raw OSM IDs
+  // Prioritize landmarks + unique named buildings/POIs so A-B duplicates never cut off C-Z places
   const routableFeatures = useMemo(() => {
     const candidates = featureIndex.filter(
       (f) => f.layer === "building" || f.layer === "poi" || f.layer === "park"
@@ -253,10 +253,32 @@ export function Viewer3DShell({
     const isUnnamed = (name: string) =>
       /^(Building|Road|Path|POI|Park|Water)\s+\(/i.test(name) ||
       /^(Apartments|Residential|House|Building|Commercial|School|Shop|Hotel)\s+#\d+$/i.test(name);
-    const named = candidates
-      .filter((f) => f.name.trim().length > 0 && !isUnnamed(f.name))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    const baseList = named.length >= 2 ? named.slice(0, 250) : candidates.slice(0, 100);
+    const isLandmark = (f: (typeof candidates)[number]) =>
+      PRIORITY_CATEGORIES.has(f.category) ||
+      /stadium|hospital|station|masjid|temple|church|college|school|university|museum|hotel|garden|park|ground|mall|airport/i.test(
+        f.name
+      );
+
+    // Deduplicate by normalized name (preferring landmarks/POIs)
+    const uniqueMap = new Map<string, (typeof candidates)[number]>();
+    for (const f of candidates) {
+      const trimmed = f.name.trim();
+      if (!trimmed || isUnnamed(trimmed)) continue;
+      const key = trimmed.toLowerCase();
+      const existing = uniqueMap.get(key);
+      if (!existing || (isLandmark(f) && !isLandmark(existing))) {
+        uniqueMap.set(key, f);
+      }
+    }
+
+    const uniqueNamed = Array.from(uniqueMap.values()).sort((a, b) => {
+      const aLand = isLandmark(a) ? 0 : 1;
+      const bLand = isLandmark(b) ? 0 : 1;
+      if (aLand !== bLand) return aLand - bLand;
+      return a.name.localeCompare(b.name);
+    });
+
+    const baseList = uniqueNamed.length >= 2 ? uniqueNamed.slice(0, 500) : candidates.slice(0, 100);
     // Always preserve manually clicked Set Start / Set Dest / Selected building in dropdown
     const extraIds = [startFeatureId, endFeatureId, selectedFeature?.id].filter(Boolean) as string[];
     for (const eid of extraIds) {
@@ -561,11 +583,19 @@ export function Viewer3DShell({
 
   const labels: SceneLabel[] = useMemo(() => {
     const raw = manifest?.labels ?? [];
+    const seen = new Set<string>();
+    const deduped: SceneLabel[] = [];
+    for (const l of raw) {
+      const k = l.text.trim().toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      deduped.push(l);
+    }
     const isPriority = (l: SceneLabel) =>
       PRIORITY_CATEGORIES.has(l.category) ||
       /stadium|hospital|station|masjid|temple|church|college|school|garden|park/i.test(l.text);
-    const prioritized = raw.filter(isPriority);
-    const others = raw.filter((l) => !isPriority(l));
+    const prioritized = deduped.filter(isPriority);
+    const others = deduped.filter((l) => !isPriority(l));
     // Cap DOM <Html> badges in First-Person mode to prevent browser layout/paint lag during mouse look
     const cap = cameraMode === "first_person" ? 24 : 65;
     return [...prioritized, ...others].slice(0, cap);
@@ -1038,7 +1068,7 @@ export function Viewer3DShell({
               >
                 <option value="">Select start building/POI...</option>
                 <option value="__current_camera__">Current Camera Position</option>
-                {routableFeatures.slice(0, 120).map((f) => (
+                {routableFeatures.map((f) => (
                   <option key={`s-${f.id}`} value={f.id}>
                     {f.name}
                   </option>
@@ -1050,7 +1080,7 @@ export function Viewer3DShell({
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] text-white"
               >
                 <option value="">Select destination...</option>
-                {routableFeatures.slice(0, 120).map((f) => (
+                {routableFeatures.map((f) => (
                   <option key={`e-${f.id}`} value={f.id}>
                     {f.name}
                   </option>
