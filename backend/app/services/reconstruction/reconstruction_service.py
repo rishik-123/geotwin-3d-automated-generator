@@ -259,7 +259,6 @@ class ReconstructionService:
 
                 if use_ref_only:
                     import trimesh
-                    from app.services.generation.coordinate_service import LocalOrigin
 
                     ref_path = local_refs[0]
                     self._append_log(session_id, "Reference Model Ingestion", f"Loading {ref_path.name} directly as 3D model.", progress=45)
@@ -315,7 +314,7 @@ class ReconstructionService:
                         has_vertex_colors=has_vcolors,
                         texture_available=False,
                         alignment_status="unreferenced_local",
-                        local_origin=LocalOrigin(x=center[0], y=center[1], z=center[2]),
+                        local_origin={"x": center[0], "y": center[1], "z": center[2]},
                         transformation_matrix=None,
                         reference_comparison=None,
                         failed_or_skipped_stages=["point_cloud_or_colmap_skipped (loaded directly from uploaded reference geometry)"],
