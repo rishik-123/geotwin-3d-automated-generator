@@ -25,7 +25,7 @@ import {
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { resolveApiUrl } from "../api/client";
+import { apiClient, resolveApiUrl } from "../api/client";
 import type {
   GenerationManifest,
   ReconstructionQualityReport,
@@ -459,7 +459,7 @@ export function Viewer3DShell({
     }
   };
 
-  const handleCalculateRoute = () => {
+  const handleCalculateRoute = async () => {
     const startFeat = routableFeatures.find((f) => f.id === startFeatureId);
     const endFeat = routableFeatures.find((f) => f.id === endFeatureId);
     if (!startFeat || !endFeat) {
@@ -473,6 +473,31 @@ export function Viewer3DShell({
       });
       return;
     }
+
+    // Try GraphHopper pedestrian routing via backend first when geographic coords are available
+    if (startFeat.lonLat && endFeat.lonLat && manifest) {
+      try {
+        const gh = await apiClient.computeWalkingRoute(startFeat.lonLat, endFeat.lonLat);
+        const pathXZ: [number, number][] = [];
+        for (const [lon, lat] of gh.coordinates) {
+          const xz = lonLatToLocalXZ(lon, lat, manifest);
+          if (xz) pathXZ.push(xz);
+        }
+        if (pathXZ.length >= 2) {
+          setRouteResult({
+            found: true,
+            pathXZ,
+            distanceMeters: gh.distance_m,
+            nodeCount: pathXZ.length,
+            algorithm: "A*",
+          });
+          return;
+        }
+      } catch {
+        // Fall back cleanly to local A* road graph if GraphHopper is offline or rate-limited
+      }
+    }
+
     const res = findShortestRoute(roadGraph, startFeat.centerXZ, endFeat.centerXZ);
     setRouteResult(res);
   };
@@ -768,6 +793,7 @@ export function Viewer3DShell({
           )}
 
           <SceneOverlays
+            sceneObj={sceneObj}
             selectedFeature={selectedFeature}
             highlightEnabled={highlightEnabled}
             routeResult={routeResult}
