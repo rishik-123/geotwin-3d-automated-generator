@@ -10,6 +10,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libegl1 \
     libglu1-mesa \
     libx11-6 \
+    libxext6 \
+    libxrender1 \
+    libsm6 \
+    libusb-1.0-0 \
     libglib2.0-0 \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
