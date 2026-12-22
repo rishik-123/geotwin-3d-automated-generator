@@ -515,8 +515,10 @@ export function Viewer3DShell({
       /stadium|hospital|station|masjid|temple|church|college|school|garden|park/i.test(l.text);
     const prioritized = raw.filter(isPriority);
     const others = raw.filter((l) => !isPriority(l));
-    return [...prioritized, ...others].slice(0, 200);
-  }, [manifest?.labels]);
+    // Cap DOM <Html> badges in First-Person mode to prevent browser layout/paint lag during mouse look
+    const cap = cameraMode === "first_person" ? 24 : 65;
+    return [...prioritized, ...others].slice(0, cap);
+  }, [manifest?.labels, cameraMode]);
 
   const hasGeoRef = hasGeographicReference(manifest);
 
