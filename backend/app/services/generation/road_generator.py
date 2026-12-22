@@ -36,7 +36,6 @@ def _parse_width(raw_width: Any) -> Optional[float]:
     return val if 0.5 <= val <= 80.0 else None
 
 
-def _extrude_ribbon_unused(
 def _densify_line(line: LineString, max_seg_m: float = 8.0) -> list[tuple[float, float]]:
     """Subdivide long road segments so vertices follow undulating DEM terrain smoothly."""
     coords = list(line.coords)
