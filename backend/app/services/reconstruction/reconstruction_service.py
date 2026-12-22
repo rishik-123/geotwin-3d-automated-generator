@@ -194,10 +194,17 @@ class ReconstructionService:
             s = self._sessions.get(session_id)
             if not s:
                 raise ValueError("Reconstruction session not found.")
-            if s.mode == "lidar" and not any(a.role == "point_cloud" for a in s.assets):
-                raise ValueError("Upload at least one LAS, LAZ, or PLY point cloud before running LiDAR reconstruction.")
-            if s.mode == "photogrammetry" and len([a for a in s.assets if a.role == "image"]) < 3:
-                raise ValueError("Upload at least 3 overlapping images before running photogrammetry.")
+            has_pc = any(a.role == "point_cloud" for a in s.assets)
+            has_imgs = len([a for a in s.assets if a.role == "image"]) >= 3
+            has_ref = any(a.role == "reference_geometry" for a in s.assets)
+            if s.mode == "lidar" and not (has_pc or has_ref):
+                raise ValueError(
+                    "Upload at least one point cloud (.las, .laz, .ply) OR a reference geometry (.glb, .obj, .ply)."
+                )
+            if s.mode == "photogrammetry" and not (has_imgs or has_ref):
+                raise ValueError(
+                    "Upload at least 3 overlapping images OR a reference geometry (.glb, .obj, .ply)."
+                )
             s.config = config
             s.status = "running"
             s.current_stage = "Queued Reconstruction"
@@ -244,6 +251,98 @@ class ReconstructionService:
                 known_limitations: list[str] = []
                 trans_matrix: Optional[list[list[float]]] = None
                 ref_metrics: Optional[ReferenceComparisonMetrics] = None
+
+                use_ref_only = (
+                    (session.mode == "lidar" and not local_point_clouds)
+                    or (session.mode == "photogrammetry" and len(local_images) < 3)
+                ) and bool(local_refs)
+
+                if use_ref_only:
+                    import trimesh
+                    from app.services.generation.coordinate_service import LocalOrigin
+
+                    ref_path = local_refs[0]
+                    self._append_log(session_id, "Reference Model Ingestion", f"Loading {ref_path.name} directly as 3D model.", progress=45)
+                    loaded = trimesh.load(str(ref_path), force="scene")
+                    if isinstance(loaded, trimesh.Trimesh):
+                        scene = trimesh.Scene([loaded])
+                    elif isinstance(loaded, trimesh.Scene):
+                        scene = loaded
+                    else:
+                        raise SurfaceReconstructionError(f"Unsupported reference 3D asset '{ref_path.name}'.")
+
+                    geoms = [g for g in scene.geometry.values() if isinstance(g, trimesh.Trimesh)]
+                    if not geoms:
+                        raise SurfaceReconstructionError(f"Reference file '{ref_path.name}' contains no triangle meshes.")
+                    v_count = int(sum(len(g.vertices) for g in geoms))
+                    f_count = int(sum(len(g.faces) for g in geoms))
+                    b = scene.bounds
+                    b_min = [float(x) for x in b[0]] if b is not None else [0.0, 0.0, 0.0]
+                    b_max = [float(x) for x in b[1]] if b is not None else [0.0, 0.0, 0.0]
+                    center = [(b_min[i] + b_max[i]) * 0.5 for i in range(3)]
+                    has_vcolors = any(
+                        hasattr(g.visual, "vertex_colors") and g.visual.vertex_colors is not None
+                        for g in geoms
+                    )
+
+                    self._append_log(session_id, "GLB Export & RustFS Upload", "Exporting and validating GLB model to RustFS.", progress=85)
+                    glb_bytes, stored_glb, _ = export_and_validate_glb(
+                        scene=scene,
+                        storage=store,
+                        generation_job_id=session_id,
+                        project_id=session_id,
+                    )
+                    report = ReconstructionQualityReport(
+                        mode=session.mode,
+                        input_files=[a.filename for a in session.assets],
+                        input_formats=sorted({a.format for a in session.assets}),
+                        input_image_count=len(local_images),
+                        registered_image_count=0,
+                        imported_point_count=0,
+                        valid_point_count=0,
+                        downsampled_point_count=0,
+                        filtered_point_count=0,
+                        bounds_min=b_min,
+                        bounds_max=b_max,
+                        crs=config.target_crs,
+                        unit="local_units",
+                        classification_stats={},
+                        classification_method=None,
+                        surface_method=config.surface_method,
+                        reconstructed_vertex_count=v_count,
+                        reconstructed_face_count=f_count,
+                        mesh_file_size_bytes=len(glb_bytes),
+                        has_vertex_colors=has_vcolors,
+                        texture_available=False,
+                        alignment_status="unreferenced_local",
+                        local_origin=LocalOrigin(x=center[0], y=center[1], z=center[2]),
+                        transformation_matrix=None,
+                        reference_comparison=None,
+                        failed_or_skipped_stages=["point_cloud_or_colmap_skipped (loaded directly from uploaded reference geometry)"],
+                        known_limitations=[
+                            "Loaded directly from uploaded reference 3D geometry without point-cloud or photogrammetry reconstruction."
+                        ],
+                    )
+                    model_url = f"/api/v1/reconstruction/sessions/{session_id}/model"
+                    with self._lock:
+                        s = self._sessions[session_id]
+                        s.status = "completed"
+                        s.current_stage = "Completed"
+                        s.progress_percent = 100
+                        s.model_url = model_url
+                        s.glb_bucket = stored_glb.bucket
+                        s.glb_object_key = stored_glb.object_key
+                        s.glb_sha256 = stored_glb.sha256
+                        s.quality_report = report
+                        s.completed_at = _utc_now()
+                        s.updated_at = _utc_now()
+                    self._append_log(
+                        session_id,
+                        "Completed",
+                        f"Loaded reference 3D model ({v_count} vertices, {f_count} faces, {len(glb_bytes)} bytes) -> {stored_glb.object_key}.",
+                        progress=100,
+                    )
+                    return self._sessions[session_id]
 
                 if session.mode == "lidar":
                     self._append_log(session_id, "Point Cloud Processing", f"Processing {local_point_clouds[0].name}...", progress=30)
