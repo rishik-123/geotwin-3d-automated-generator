@@ -1,5 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+
+vi.mock("@react-three/fiber", () => ({
+  Canvas: ({ children }: { children: React.ReactNode }) => <div data-testid="r3f-canvas">{children}</div>,
+  useFrame: () => {},
+  useThree: () => ({ camera: { position: { set: () => {} }, quaternion: { setFromEuler: () => {} } }, gl: { domElement: document.createElement("div") } }),
+}));
+vi.mock("@react-three/drei", () => ({
+  GizmoHelper: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  GizmoViewport: () => null,
+  Html: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  OrbitControls: () => null,
+  Line: () => null,
+}));
 import type { GenerationManifest, UnifiedGeographicDataset } from "../types/api";
 import {
   hasGeographicReference,
