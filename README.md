@@ -42,10 +42,13 @@ AutomatedGeoTwin/
    ```bash
    cp .env.example .env
    ```
+
 2. Start all services:
+
    ```bash
    docker compose up -d --build
    ```
+
 3. Access the services:
    - **Admin Dashboard & 3D Viewer:** `http://localhost:5173`
    - **FastAPI Backend & Swagger Docs:** `http://localhost:8000/docs`
@@ -57,6 +60,7 @@ AutomatedGeoTwin/
 ## Local Development (Without Docker for API/UI)
 
 ### Backend
+
 ```bash
 cd backend
 python -m venv .venv
@@ -66,6 +70,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 ### Frontend
+
 ```bash
 cd frontend
 npm install
