@@ -222,26 +222,39 @@ export function Viewer3DShell({
     [featureIndex, searchQuery]
   );
 
+  const [sceneCenterXZ, setSceneCenterXZ] = useState<[number, number]>([0, 0]);
   const roadGraph = useMemo(() => buildRoadGraph(dataset, manifest), [dataset, manifest]);
 
-  // Nearest road node to scene center so First-Person spawns right on a street
-  const roadSpawnXZ = useMemo<[number, number] | undefined>(() => {
+  // Spawn near the actual buildings' center (or nearest road within 150m of buildings)
+  const roadSpawnXZ = useMemo<[number, number]>(() => {
     let best: [number, number] | undefined;
     let bestD = Infinity;
     for (const n of roadGraph.nodes.values()) {
-      const d = n.xz[0] * n.xz[0] + n.xz[1] * n.xz[1];
+      const dx = n.xz[0] - sceneCenterXZ[0];
+      const dz = n.xz[1] - sceneCenterXZ[1];
+      const d = dx * dx + dz * dz;
       if (d < bestD) {
         bestD = d;
         best = n.xz;
       }
     }
-    return best;
-  }, [roadGraph]);
+    return best && bestD <= 150 * 150 ? best : sceneCenterXZ;
+  }, [roadGraph, sceneCenterXZ]);
 
-  const routableFeatures = useMemo(
-    () => featureIndex.filter((f) => f.layer === "building" || f.layer === "poi" || f.layer === "park"),
-    [featureIndex]
-  );
+  // Prioritize named buildings/POIs/parks in Route Planner so users see real names instead of raw OSM IDs
+  const routableFeatures = useMemo(() => {
+    const candidates = featureIndex.filter(
+      (f) => f.layer === "building" || f.layer === "poi" || f.layer === "park"
+    );
+    const isUnnamed = (name: string) =>
+      /^(Building|Road|Path|POI|Park|Water)\s+\(/i.test(name) ||
+      /^(Apartments|Residential|House|Building|Commercial|School|Shop|Hotel)\s+#\d+$/i.test(name);
+    const named = candidates
+      .filter((f) => f.name.trim().length > 0 && !isUnnamed(f.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (named.length >= 2) return named.slice(0, 250);
+    return candidates.slice(0, 100);
+  }, [featureIndex]);
 
   const gpsAlignedXZ = useMemo(() => {
     if (!gpsEnabled || !gpsReading || !manifest || !hasGeographicReference(manifest)) return null;
@@ -314,6 +327,7 @@ export function Viewer3DShell({
           const center = new THREE.Vector3();
           targetBox.getSize(size);
           targetBox.getCenter(center);
+          setSceneCenterXZ([center.x, center.z]);
 
           const span = Math.max(size.x, size.z, 150);
           const aerialDist = Math.min(Math.max(span * 0.42, 180), 650);

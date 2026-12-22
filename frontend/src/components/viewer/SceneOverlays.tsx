@@ -16,27 +16,20 @@ interface Props {
   gpsXZ: [number, number] | null;
 }
 
-/** Sample ONLY terrain* meshes so elevated/legacy road meshes never push the blue route into the sky. */
-function sampleTerrainOnlyY(
+/** Sample ONLY pre-cached terrain* meshes so elevated/legacy road meshes never push the blue route into the sky. */
+function sampleTerrainMeshesY(
   x: number,
   z: number,
-  sceneObj: THREE.Group | null,
+  terrainMeshes: THREE.Object3D[],
   raycaster: THREE.Raycaster,
   fallbackY: number
 ): number {
-  if (!sceneObj) return fallbackY;
-  const terrainMeshes: THREE.Object3D[] = [];
-  sceneObj.traverse((obj) => {
-    if ((obj as THREE.Mesh).isMesh && (obj.name || "").startsWith("terrain")) {
-      terrainMeshes.push(obj);
-    }
-  });
-  if (terrainMeshes.length === 0) return fallbackY;
+  if (terrainMeshes.length === 0 || !Number.isFinite(x) || !Number.isFinite(z)) return fallbackY;
   raycaster.set(new THREE.Vector3(x, 2000, z), new THREE.Vector3(0, -1, 0));
   raycaster.far = 5000;
   const hits = raycaster.intersectObjects(terrainMeshes, false);
   raycaster.far = Infinity;
-  return hits.length > 0 ? hits[0].point.y : fallbackY;
+  return hits.length > 0 && Number.isFinite(hits[0].point.y) ? hits[0].point.y : fallbackY;
 }
 
 /**
@@ -53,24 +46,41 @@ export function SceneOverlays({
   routeBaseY,
   gpsXZ,
 }: Props) {
+  // Cache terrain meshes once per sceneObj instead of traversing per waypoint
+  const terrainMeshes = useMemo(() => {
+    const out: THREE.Object3D[] = [];
+    if (!sceneObj) return out;
+    sceneObj.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh && (obj.name || "").startsWith("terrain")) {
+        out.push(obj);
+      }
+    });
+    return out;
+  }, [sceneObj]);
+
   const selectionRingPts = useMemo(() => {
     if (!selectedFeature || !highlightEnabled) return null;
     const rc = new THREE.Raycaster();
-    const gY = sampleTerrainOnlyY(
+    const gY = sampleTerrainMeshesY(
       selectedFeature.centerXZ[0],
       selectedFeature.centerXZ[1],
-      sceneObj,
+      terrainMeshes,
       rc,
       routeBaseY
     );
     if (selectedFeature.polygonRingsXZ && selectedFeature.polygonRingsXZ[0]?.length >= 3) {
       const y = gY + (selectedFeature.heightM ?? 6) + 0.6;
-      return selectedFeature.polygonRingsXZ[0].map(([x, z]) => new THREE.Vector3(x, y, z));
+      return selectedFeature.polygonRingsXZ[0]
+        .filter(([x, z]) => Number.isFinite(x) && Number.isFinite(z))
+        .map(([x, z]) => new THREE.Vector3(x, y, z));
     }
     if (selectedFeature.lineCoordsXZ && selectedFeature.lineCoordsXZ.length >= 2) {
-      return selectedFeature.lineCoordsXZ.map(([x, z]) => new THREE.Vector3(x, gY + 0.6, z));
+      return selectedFeature.lineCoordsXZ
+        .filter(([x, z]) => Number.isFinite(x) && Number.isFinite(z))
+        .map(([x, z]) => new THREE.Vector3(x, gY + 0.6, z));
     }
     const [cx, cz] = selectedFeature.centerXZ;
+    if (!Number.isFinite(cx) || !Number.isFinite(cz)) return null;
     const r = 6;
     const y = gY + 1.5;
     return [
@@ -80,17 +90,20 @@ export function SceneOverlays({
       new THREE.Vector3(cx - r, y, cz + r),
       new THREE.Vector3(cx - r, y, cz - r),
     ];
-  }, [selectedFeature, highlightEnabled, routeBaseY, sceneObj]);
+  }, [selectedFeature, highlightEnabled, routeBaseY, terrainMeshes]);
 
   // Keep blue route strictly on terrain + 0.35m (straight polyline, no CatmullRom vertical overshoot)
   const routePts = useMemo(() => {
     if (!routeResult?.found || routeResult.pathXZ.length < 2) return null;
     const rc = new THREE.Raycaster();
-    return routeResult.pathXZ.map(([x, z]) => {
-      const gy = sampleTerrainOnlyY(x, z, sceneObj, rc, routeBaseY);
-      return new THREE.Vector3(x, gy + 0.35, z);
-    });
-  }, [routeResult, routeBaseY, sceneObj]);
+    const pts = routeResult.pathXZ
+      .filter(([x, z]) => Number.isFinite(x) && Number.isFinite(z))
+      .map(([x, z]) => {
+        const gy = sampleTerrainMeshesY(x, z, terrainMeshes, rc, routeBaseY);
+        return new THREE.Vector3(x, gy + 0.35, z);
+      });
+    return pts.length >= 2 ? pts : null;
+  }, [routeResult, routeBaseY, terrainMeshes]);
 
   return (
     <group name="phase6_overlays">

@@ -152,9 +152,10 @@ export function FirstPersonController({
     if (sceneObj) {
       sceneObj.traverse((obj) => {
         if (!(obj as THREE.Mesh).isMesh) return;
-        if (hasAncestorPrefix(obj, ["terrain", "road_", "path_"])) {
+        // Raycast only terrain meshes for ground elevation so hundreds of road meshes don't lag Mode A
+        if ((obj.name || "").startsWith("terrain")) {
           walkable.push(obj);
-        } else {
+        } else if (!hasAncestorPrefix(obj, ["road_", "path_"])) {
           solid.push(obj);
         }
       });
