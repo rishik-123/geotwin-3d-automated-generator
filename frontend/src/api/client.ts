@@ -141,4 +141,18 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify(config),
     }),
+  computeWalkingRoute: (startLonLat: [number, number], endLonLat: [number, number]) =>
+    request<{ provider: string; distance_m: number; time_ms: number; coordinates: [number, number][] }>(
+      "/api/v1/geo/route",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          start_lon: startLonLat[0],
+          start_lat: startLonLat[1],
+          end_lon: endLonLat[0],
+          end_lat: endLonLat[1],
+          profile: "foot",
+        }),
+      }
+    ),
 };
