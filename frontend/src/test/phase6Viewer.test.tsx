@@ -45,6 +45,7 @@ const SAMPLE_MANIFEST: GenerationManifest = {
   path_count: 1,
   water_count: 0,
   park_count: 0,
+  tree_count: 0,
   terrain_info: {
     terrain_derived: false,
     source_name: "Flat-Ground Fallback",
@@ -69,6 +70,7 @@ const SAMPLE_MANIFEST: GenerationManifest = {
 
 const SAMPLE_DATASET: UnifiedGeographicDataset = {
   aoi_bbox: [72.83, 18.93, 72.836, 18.934],
+  original_crs: "EPSG:4326",
   normalized_crs: "EPSG:32643",
   buildings: {
     type: "FeatureCollection",
@@ -127,20 +129,32 @@ const SAMPLE_DATASET: UnifiedGeographicDataset = {
   },
   open_spaces: { type: "FeatureCollection", features: [] },
   pois: { type: "FeatureCollection", features: [] },
-  terrain: { status: "unavailable", source_name: "Flat-Ground Fallback", crs: "EPSG:32643" },
+  terrain: {
+    status: "unavailable",
+    source_name: "Flat-Ground Fallback",
+    licence: "N/A",
+    crs: "EPSG:32643",
+    acquisition_date: "2026-12-22",
+    coverage_bbox: [72.83, 18.93, 72.836, 18.934],
+    sample_count: 0,
+    detail: "No DEM",
+  },
   validation_stats: {
     raw_elements: 3,
     buildings_count: 1,
-    roads_count: 2,
-    open_spaces_count: 0,
     buildings_with_known_heights: 0,
     buildings_with_estimated_heights: 1,
     buildings_missing_heights: 0,
+    roads_count: 1,
+    pedestrian_paths_count: 1,
     total_road_length_m: 120,
+    water_count: 0,
+    parks_count: 0,
+    pois_count: 0,
+    trees_count: 0,
     geometries_repaired: 0,
     geometries_dropped: 0,
   },
-  retrieved_at: "2026-12-22T00:00:00Z",
 };
 
 describe("Phase 6 Viewer Coordinate, Search, and Routing", () => {
