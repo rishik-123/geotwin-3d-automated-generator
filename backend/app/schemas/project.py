@@ -4,8 +4,6 @@ from datetime import datetime
 from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
-from app.schemas.job import JobResponse
-
 GenerationMode = Literal["with_resources", "without_resources"]
 
 
@@ -36,7 +34,7 @@ class ProjectSummary(BaseModel):
 
 class ProjectDetailResponse(BaseModel):
     project: ProjectSummary
-    jobs: list[JobResponse] = Field(default_factory=list)
+    jobs: list[Any] = Field(default_factory=list)
     resources: list[dict[str, Any]] = Field(default_factory=list)
     latest_model_url: Optional[str] = None
     model_available: bool = False
