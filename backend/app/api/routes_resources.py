@@ -49,6 +49,11 @@ async def upload_resources(
     uploaded: list[ResourceRecord] = []
     for f in files:
         data = await f.read()
+        if len(data) > settings.max_resource_file_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"File '{f.filename}' exceeds maximum allowed size ({settings.max_resource_file_bytes} bytes).",
+            )
         try:
             rec = resource_service.add_uploaded_file(
                 session_id=session_id,
