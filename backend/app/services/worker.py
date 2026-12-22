@@ -47,34 +47,41 @@ async def execute_generation_job(
 ) -> None:
     """Execute background job lifecycle. Never marks a job completed if a mandatory stage fails."""
     cfg = settings or get_settings()
-    await asyncio.sleep(step_delay)
+    cache = CacheService(cfg)
+    lock_key = f"geotwin:job_lock:{job_id}"
+    if not cache.acquire_lock(lock_key, ttl_seconds=600):
+        return
+    try:
+        await asyncio.sleep(step_delay)
 
-    if payload.simulate_failure:
-        _fail_job(
+        if payload.simulate_failure:
+            _fail_job(
+                store,
+                job_id,
+                "Stage 1: Input Validation",
+                "input_validation",
+                10,
+                "Simulated pipeline failure requested by client/test.",
+            )
+            return
+
+        if payload.mode == "with_resources":
+            await _run_with_resources_phase1(store, job_id, payload, step_delay)
+            return
+
+        await _run_without_resources_acquisition(
             store,
             job_id,
-            "Stage 1: Input Validation",
-            "input_validation",
-            10,
-            "Simulated pipeline failure requested by client/test.",
+            payload,
+            cfg,
+            step_delay,
+            geocoder=geocoder,
+            osm_provider=osm_provider,
+            elevation_provider=elevation_provider,
+            postgis_repo=postgis_repo,
         )
-        return
-
-    if payload.mode == "with_resources":
-        await _run_with_resources_phase1(store, job_id, payload, step_delay)
-        return
-
-    await _run_without_resources_acquisition(
-        store,
-        job_id,
-        payload,
-        cfg,
-        step_delay,
-        geocoder=geocoder,
-        osm_provider=osm_provider,
-        elevation_provider=elevation_provider,
-        postgis_repo=postgis_repo,
-    )
+    finally:
+        cache.release_lock(lock_key)
 
 
 async def _run_with_resources_phase1(
