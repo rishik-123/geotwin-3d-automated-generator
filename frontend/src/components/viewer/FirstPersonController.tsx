@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
+import { PointerLockControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { IndexedFeature } from "../../utils/sceneIndex";
 import { pointInRing2D } from "../../utils/geoCoords";
@@ -12,11 +13,15 @@ interface Props {
   boundsXZ: [number, number, number, number]; // [minX, minZ, maxX, maxZ]
   fallbackGroundY: number;
   spawnXZ?: [number, number];
+  isPointerLocked: boolean;
+  onPointerLockChange: (locked: boolean) => void;
   onExit: () => void;
 }
 
-const EYE_HEIGHT_M = 2.0;
+const EYE_HEIGHT_M = 1.85;
 const COLLISION_PAD_M = 0.85;
+const JUMP_VELOCITY = 6.5;
+const GRAVITY = -16.0;
 
 /** Check whether an Object3D or any of its ancestors is named as terrain/road/path. */
 function hasAncestorPrefix(obj: THREE.Object3D, prefixes: string[]): boolean {
@@ -31,8 +36,7 @@ function hasAncestorPrefix(obj: THREE.Object3D, prefixes: string[]): boolean {
 
 /**
  * Sample ground elevation at (x, z) using terrain, road, or path meshes.
- * Falls back to `fallbackGroundY` (computed from the scene's actual base elevation)
- * so the First-Person camera never spawns underneath floating terrain/buildings.
+ * Falls back to `fallbackGroundY` so the First-Person camera never spawns underground.
  */
 export function sampleWalkableGroundY(
   x: number,
@@ -103,10 +107,10 @@ function collidesWithBuilding(
 }
 
 /**
- * First-Person ground-level walking controller:
- * - Spawns directly on the nearest road/center at ground level (never under terrain).
- * - WASD / Arrow keys move in the camera facing direction; Shift sprints 2x faster.
- * - Drag mouse to look around cleanly.
+ * 3DMAP-style First-Person ground-level walking controller:
+ * - Uses PointerLockControls (click canvas to look 360°, Esc to unlock).
+ * - Smooth exponential velocity damping, WASD/Arrows movement, Shift sprint (2x), Space jump.
+ * - Spawns directly on the nearest road at ground level + EYE_HEIGHT_M.
  */
 export function FirstPersonController({
   active,
@@ -116,19 +120,24 @@ export function FirstPersonController({
   boundsXZ,
   fallbackGroundY,
   spawnXZ,
+  isPointerLocked,
+  onPointerLockChange,
   onExit,
 }: Props) {
-  const { camera, gl } = useThree();
+  const { camera } = useThree();
   const keysRef = useRef<Set<string>>(new Set());
-  const draggingRef = useRef(false);
-  const lastMouseRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const yawPitchRef = useRef<{ yaw: number; pitch: number }>({ yaw: 0, pitch: -0.02 });
+  const velocityRef = useRef(new THREE.Vector3());
+  const verticalVelRef = useRef(0);
+  const isGroundedRef = useRef(true);
+  const forwardRef = useRef(new THREE.Vector3());
+  const rightRef = useRef(new THREE.Vector3());
+  const moveDirRef = useRef(new THREE.Vector3());
+  const upRef = useRef(new THREE.Vector3(0, 1, 0));
   const raycasterRef = useRef(new THREE.Raycaster());
 
+  // Set ground-level road spawn when entering First-Person mode
   useEffect(() => {
     if (!active) return;
-
-    // Spawn at road-level near scene center (or provided road node), never underground
     const [minX, minZ, maxX, maxZ] = boundsXZ;
     const rawX = spawnXZ ? spawnXZ[0] : (minX + maxX) * 0.5;
     const rawZ = spawnXZ ? spawnXZ[1] : (minZ + maxZ) * 0.5;
@@ -137,99 +146,116 @@ export function FirstPersonController({
     const groundY = sampleWalkableGroundY(cx, cz, sceneObj, raycasterRef.current, fallbackGroundY);
 
     camera.position.set(cx, groundY + EYE_HEIGHT_M, cz);
-    yawPitchRef.current = { yaw: 0, pitch: -0.03 };
+    camera.rotation.set(0, 0, 0, "YXZ");
+    velocityRef.current.set(0, 0, 0);
+    verticalVelRef.current = 0;
+    isGroundedRef.current = true;
+  }, [active, boundsXZ, camera, fallbackGroundY, sceneObj, spawnXZ]);
+
+  useEffect(() => {
+    if (!active) {
+      keysRef.current.clear();
+      return;
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
+        return;
+      }
+      if (e.code === "Escape" && !isPointerLocked) {
         onExit();
         return;
       }
       keysRef.current.add(e.code);
+      if (e.code === "Space" && isGroundedRef.current) {
+        verticalVelRef.current = JUMP_VELOCITY;
+        isGroundedRef.current = false;
+      }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       keysRef.current.delete(e.code);
     };
-    const dom = gl.domElement;
-    const onMouseDown = (e: MouseEvent) => {
-      if (e.button === 0) {
-        draggingRef.current = true;
-        lastMouseRef.current = { x: e.clientX, y: e.clientY };
-      }
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (!draggingRef.current) return;
-      const dx = e.clientX - lastMouseRef.current.x;
-      const dy = e.clientY - lastMouseRef.current.y;
-      lastMouseRef.current = { x: e.clientX, y: e.clientY };
-      yawPitchRef.current.yaw -= dx * 0.0045;
-      yawPitchRef.current.pitch = Math.max(
-        -Math.PI / 2.2,
-        Math.min(Math.PI / 2.2, yawPitchRef.current.pitch - dy * 0.0045)
-      );
-    };
-    const onMouseUp = () => {
-      draggingRef.current = false;
-    };
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
-    dom.addEventListener("mousedown", onMouseDown);
-    window.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseup", onMouseUp);
-
     return () => {
       keysRef.current.clear();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
-      dom.removeEventListener("mousedown", onMouseDown);
-      window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("mouseup", onMouseUp);
     };
-  }, [active, boundsXZ, camera, fallbackGroundY, gl.domElement, onExit, sceneObj, spawnXZ]);
+  }, [active, isPointerLocked, onExit]);
 
   useFrame((_, delta) => {
     if (!active) return;
+    const dt = Math.min(delta, 0.05);
 
-    const euler = new THREE.Euler(yawPitchRef.current.pitch, yawPitchRef.current.yaw, 0, "YXZ");
-    camera.quaternion.setFromEuler(euler);
+    // Horizontal forward & right vectors derived from camera yaw
+    const forward = forwardRef.current;
+    camera.getWorldDirection(forward);
+    forward.y = 0;
+    if (forward.lengthSq() > 1e-6) forward.normalize();
+    const right = rightRef.current.crossVectors(forward, upRef.current).normalize();
 
+    const moveDir = moveDirRef.current.set(0, 0, 0);
     const keys = keysRef.current;
-    const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(0, yawPitchRef.current.yaw, 0));
-    const right = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(0, yawPitchRef.current.yaw, 0));
+    if (keys.has("KeyW") || keys.has("ArrowUp")) moveDir.add(forward);
+    if (keys.has("KeyS") || keys.has("ArrowDown")) moveDir.sub(forward);
+    if (keys.has("KeyD") || keys.has("ArrowRight")) moveDir.add(right);
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) moveDir.sub(right);
 
-    const move = new THREE.Vector3();
-    if (keys.has("KeyW") || keys.has("ArrowUp")) move.add(forward);
-    if (keys.has("KeyS") || keys.has("ArrowDown")) move.sub(forward);
-    if (keys.has("KeyD") || keys.has("ArrowRight")) move.add(right);
-    if (keys.has("KeyA") || keys.has("ArrowLeft")) move.sub(right);
+    const isSprinting = keys.has("ShiftLeft") || keys.has("ShiftRight");
+    const targetSpeed = isSprinting ? walkSpeed * 2.0 : walkSpeed;
+    if (moveDir.lengthSq() > 0) {
+      moveDir.normalize().multiplyScalar(targetSpeed);
+    }
 
-    const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 2.0 : 1.0;
+    // Smooth acceleration/deceleration matching 3DMAP
+    const damping = 1 - Math.exp(-12 * dt);
+    velocityRef.current.x = THREE.MathUtils.lerp(velocityRef.current.x, moveDir.x, damping);
+    velocityRef.current.z = THREE.MathUtils.lerp(velocityRef.current.z, moveDir.z, damping);
 
-    if (move.lengthSq() > 0) {
-      move.normalize().multiplyScalar(walkSpeed * sprint * Math.min(delta, 0.1));
-      const [minX, minZ, maxX, maxZ] = boundsXZ;
-      const nextX = Math.max(minX, Math.min(maxX, camera.position.x + move.x));
-      const nextZ = Math.max(minZ, Math.min(maxZ, camera.position.z + move.z));
+    const [minX, minZ, maxX, maxZ] = boundsXZ;
+    const nextX = THREE.MathUtils.clamp(camera.position.x + velocityRef.current.x * dt, minX, maxX);
+    const nextZ = THREE.MathUtils.clamp(camera.position.z + velocityRef.current.z * dt, minZ, maxZ);
 
-      if (!collidesWithBuilding(nextX, nextZ, features, sceneObj, raycasterRef.current, move, camera.position.y)) {
-        camera.position.x = nextX;
-        camera.position.z = nextZ;
-      }
+    let resolvedX = camera.position.x;
+    let resolvedZ = camera.position.z;
+    if (!collidesWithBuilding(nextX, nextZ, features, sceneObj, raycasterRef.current, velocityRef.current, camera.position.y)) {
+      resolvedX = nextX;
+      resolvedZ = nextZ;
     }
 
     const groundY = sampleWalkableGroundY(
-      camera.position.x,
-      camera.position.z,
+      resolvedX,
+      resolvedZ,
       sceneObj,
       raycasterRef.current,
       fallbackGroundY
     );
-    const targetEyeY = groundY + EYE_HEIGHT_M;
-    camera.position.y = camera.position.y * 0.65 + targetEyeY * 0.35;
-    if (camera.position.y < targetEyeY - 0.1) {
-      camera.position.y = targetEyeY;
+    const minEyeY = groundY + EYE_HEIGHT_M;
+
+    let nextY = camera.position.y;
+    if (!isGroundedRef.current || verticalVelRef.current !== 0) {
+      verticalVelRef.current += GRAVITY * dt;
+      nextY += verticalVelRef.current * dt;
+      if (nextY <= minEyeY) {
+        nextY = minEyeY;
+        verticalVelRef.current = 0;
+        isGroundedRef.current = true;
+      }
+    } else {
+      nextY = minEyeY;
     }
+
+    camera.position.set(resolvedX, nextY, resolvedZ);
   });
 
-  return null;
+  if (!active) return null;
+
+  return (
+    <PointerLockControls
+      onLock={() => onPointerLockChange(true)}
+      onUnlock={() => onPointerLockChange(false)}
+    />
+  );
 }

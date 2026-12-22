@@ -11,6 +11,8 @@ vi.mock("@react-three/drei", () => ({
   GizmoViewport: () => null,
   Html: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   OrbitControls: () => null,
+  PointerLockControls: () => null,
+  Sky: () => null,
   Line: () => null,
 }));
 import type { GenerationManifest, UnifiedGeographicDataset } from "../types/api";
