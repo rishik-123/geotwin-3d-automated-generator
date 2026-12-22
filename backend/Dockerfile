@@ -13,13 +13,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxext6 \
     libxrender1 \
     libsm6 \
+    libxfixes3 \
+    libxi6 \
+    libxrandr2 \
+    libxcursor1 \
+    libxinerama1 \
     libusb-1.0-0 \
+    libidn2-0 \
+    libcurl4 \
     libglib2.0-0 \
     libgomp1 \
+    tesseract-ocr \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -c "import open3d, pycolmap, laspy, cv2, rasterio, geopandas, trimesh, fitz, psycopg, boto3; print('ALL_IMPORTS_OK')"
 
 COPY app ./app
 COPY pyproject.toml .
