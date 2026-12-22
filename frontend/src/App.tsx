@@ -83,17 +83,19 @@ export default function App() {
   useEffect(() => {
     setDataset(null);
     setDatasetError(null);
-    if (!selectedJob || selectedJob.status !== "completed" || selectedJob.mode !== "without_resources") {
+    if (!selectedJob || selectedJob.status !== "completed") {
       return;
     }
-    if (selectedJob.model_url) {
-      return;
-    }
+    const targetDatasetJobId = selectedJob.generation_manifest?.dataset_job_id ?? selectedJob.id;
     apiClient
-      .getJobDataset(selectedJob.id)
+      .getJobDataset(targetDatasetJobId)
       .then((ds) => setDataset(ds))
-      .catch((err) => setDatasetError(err instanceof Error ? err.message : "Could not load dataset"));
-  }, [selectedJob?.id, selectedJob?.status, selectedJob?.mode, selectedJob?.model_url]);
+      .catch((err) => {
+        if (!selectedJob.model_url) {
+          setDatasetError(err instanceof Error ? err.message : "Could not load dataset");
+        }
+      });
+  }, [selectedJob?.id, selectedJob?.status, selectedJob?.generation_manifest?.dataset_job_id, selectedJob?.model_url]);
 
   const handleCreateJob = async (payload: JobCreateRequest) => {
     setSubmitting(true);
@@ -389,6 +391,7 @@ export default function App() {
               modelUrl={reconViewerModel?.url ?? selectedJob?.model_url}
               projectName={reconViewerModel?.name ?? selectedJob?.project_name}
               manifest={reconViewerModel ? null : selectedJob?.generation_manifest}
+              dataset={reconViewerModel ? null : dataset}
               jobStatus={reconViewerModel ? "completed" : selectedJob?.status}
             />
           </div>
