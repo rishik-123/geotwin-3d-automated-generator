@@ -121,10 +121,21 @@ def build_generation_manifest(
 
     labels: list[SceneLabel] = []
     seen_labels: set[str] = set()
+    unnamed_idx = 1
     for node in buildings.nodes:
-        if node.name and node.label_pos and node.name not in seen_labels:
-            seen_labels.add(node.name)
-            labels.append(SceneLabel(text=node.name, category=node.semantic_type, position=node.label_pos))
+        if not node.label_pos:
+            continue
+        if node.name:
+            text = node.name
+        else:
+            cat_label = (node.category or node.semantic_type or "Building").replace("_", " ").title()
+            if cat_label.lower() == "yes":
+                cat_label = node.semantic_type.replace("_", " ").title()
+            text = f"{cat_label} #{unnamed_idx}"
+            unnamed_idx += 1
+        if text not in seen_labels:
+            seen_labels.add(text)
+            labels.append(SceneLabel(text=text, category=node.semantic_type, position=node.label_pos))
 
     for pl in environment.park_labels:
         if pl["text"] not in seen_labels:

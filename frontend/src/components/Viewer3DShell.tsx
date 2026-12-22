@@ -484,7 +484,7 @@ export function Viewer3DShell({
       /stadium|hospital|station|masjid|temple|church|college|school|garden|park/i.test(l.text);
     const prioritized = raw.filter(isPriority);
     const others = raw.filter((l) => !isPriority(l));
-    return [...prioritized, ...others].slice(0, 65);
+    return [...prioritized, ...others].slice(0, 200);
   }, [manifest?.labels]);
 
   const hasGeoRef = hasGeographicReference(manifest);

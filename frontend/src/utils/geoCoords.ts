@@ -126,16 +126,18 @@ export function utmToLonLat(
   return [(lonRad * 180) / Math.PI, (latRad * 180) / Math.PI];
 }
 
+function extractOriginEN(o?: Record<string, number> | null): [number, number] | null {
+  if (!o) return null;
+  const easting = typeof o.easting_m === "number" ? o.easting_m : o.origin_easting_m;
+  const northing = typeof o.northing_m === "number" ? o.northing_m : o.origin_northing_m;
+  if (typeof easting !== "number" || typeof northing !== "number") return null;
+  return [easting, northing];
+}
+
 export function hasGeographicReference(manifest?: GenerationManifest | null): boolean {
   if (!manifest) return false;
   const utm = parseUtmEpsg(manifest.coordinate_reference_system);
-  const o = manifest.local_origin;
-  return (
-    utm !== null &&
-    o !== undefined &&
-    typeof o.origin_easting_m === "number" &&
-    typeof o.origin_northing_m === "number"
-  );
+  return utm !== null && extractOriginEN(manifest.local_origin) !== null;
 }
 
 /** Convert (lon, lat) in EPSG:4326 to Three.js local metric (x, z) matching CoordinateService. */
@@ -145,12 +147,12 @@ export function lonLatToLocalXZ(
   manifest: GenerationManifest
 ): [number, number] | null {
   const utm = parseUtmEpsg(manifest.coordinate_reference_system);
-  const o = manifest.local_origin;
-  if (!utm || typeof o?.origin_easting_m !== "number" || typeof o?.origin_northing_m !== "number") {
+  const originEN = extractOriginEN(manifest.local_origin);
+  if (!utm || !originEN) {
     return null;
   }
   const { easting, northing } = lonLatToUtm(lon, lat, utm.zone, utm.northern);
-  return [easting - o.origin_easting_m, -(northing - o.origin_northing_m)];
+  return [easting - originEN[0], -(northing - originEN[1])];
 }
 
 /** Convert Three.js local metric (x, z) back to (lon, lat) in EPSG:4326. */
@@ -160,12 +162,12 @@ export function localXZToLonLat(
   manifest: GenerationManifest
 ): [number, number] | null {
   const utm = parseUtmEpsg(manifest.coordinate_reference_system);
-  const o = manifest.local_origin;
-  if (!utm || typeof o?.origin_easting_m !== "number" || typeof o?.origin_northing_m !== "number") {
+  const originEN = extractOriginEN(manifest.local_origin);
+  if (!utm || !originEN) {
     return null;
   }
-  const easting = o.origin_easting_m + x;
-  const northing = o.origin_northing_m - z;
+  const easting = originEN[0] + x;
+  const northing = originEN[1] - z;
   return utmToLonLat(easting, northing, utm.zone, utm.northern);
 }
 
