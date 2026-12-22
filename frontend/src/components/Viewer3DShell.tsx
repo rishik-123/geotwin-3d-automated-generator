@@ -1027,7 +1027,7 @@ export function Viewer3DShell({
                   }`}
                 >
                   {routeResult.found
-                    ? `Route found: ${routeResult.distanceMeters} m (${routeResult.nodeCount} waypoints)`
+                    ? "Route ready — follow the blue line"
                     : routeResult.reason}
                 </div>
               )}
