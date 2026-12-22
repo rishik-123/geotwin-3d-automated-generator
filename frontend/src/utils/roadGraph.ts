@@ -1,31 +1,37 @@
 import type { GenerationManifest, UnifiedGeographicDataset } from "../types/api";
 import { lonLatToLocalXZ } from "./geoCoords";
 
+/** Represents a snapped intersection or vertex node in the local-metric road/path graph. */
 export interface RoadGraphNode {
   id: string;
   xz: [number, number];
   neighbors: { to: string; weight: number }[];
 }
 
+/** Undirected weighted graph built from OSM road and pedestrian path LineStrings. */
 export interface RoadGraph {
   nodes: Map<string, RoadGraphNode>;
   edgeCount: number;
 }
 
+/** Output of the A* shortest-path search in local metric (X, Z) coordinates. */
 export interface RouteResult {
   found: boolean;
   pathXZ: [number, number][];
   distanceMeters: number;
   nodeCount: number;
+  algorithm: "A*";
   reason?: string;
 }
 
+/** Quantize (x, z) to a 1.5m grid cell so nearby road endpoints snap into connected intersections. */
 function quantizeKey(x: number, z: number, cellM = 1.5): string {
   const qx = Math.round(x / cellM);
   const qz = Math.round(z / cellM);
   return `${qx}_${qz}`;
 }
 
+/** Build a connected road and pedestrian-path graph from a UnifiedGeographicDataset. */
 export function buildRoadGraph(
   dataset?: UnifiedGeographicDataset | null,
   manifest?: GenerationManifest | null
@@ -79,6 +85,7 @@ export function buildRoadGraph(
   return { nodes, edgeCount };
 }
 
+/** Find the closest road-network node to a given local (x, z) point. */
 export function findNearestGraphNode(graph: RoadGraph, xz: [number, number]): RoadGraphNode | null {
   let best: RoadGraphNode | null = null;
   let bestDist = Infinity;
@@ -92,7 +99,15 @@ export function findNearestGraphNode(graph: RoadGraph, xz: [number, number]): Ro
   return best;
 }
 
-/** Dijkstra shortest path on the local-metric road/path graph. */
+/** Euclidean straight-line heuristic h(n) used by A* (admissible in 2D metric space). */
+function heuristicMeters(a: [number, number], b: [number, number]): number {
+  return Math.hypot(b[0] - a[0], b[1] - a[1]);
+}
+
+/**
+ * Compute shortest path between two local (x, z) coordinates using the A* (A-Star) algorithm.
+ * Returns a Google Maps-ready polyline in local meters or an explicit disconnected/unavailable reason.
+ */
 export function findShortestRoute(
   graph: RoadGraph,
   startXZ: [number, number],
@@ -104,6 +119,7 @@ export function findShortestRoute(
       pathXZ: [],
       distanceMeters: 0,
       nodeCount: 0,
+      algorithm: "A*",
       reason: "No road or pedestrian path network data is available in this dataset.",
     };
   }
@@ -116,67 +132,80 @@ export function findShortestRoute(
       pathXZ: [],
       distanceMeters: 0,
       nodeCount: 0,
+      algorithm: "A*",
       reason: "Could not snap start or destination to the road network.",
     };
   }
 
-  const dist = new Map<string, number>();
-  const prev = new Map<string, string>();
-  const unvisited = new Set<string>(graph.nodes.keys());
+  // A* open set, g-score (actual cost from start), and f-score (g + Euclidean heuristic)
+  const openSet = new Set<string>([startNode.id]);
+  const closedSet = new Set<string>();
+  const cameFrom = new Map<string, string>();
+  const gScore = new Map<string, number>([[startNode.id, 0]]);
+  const fScore = new Map<string, number>([
+    [startNode.id, heuristicMeters(startNode.xz, endNode.xz)],
+  ]);
 
-  for (const id of unvisited) dist.set(id, Infinity);
-  dist.set(startNode.id, 0);
-
-  while (unvisited.size > 0) {
+  while (openSet.size > 0) {
     let currId: string | null = null;
-    let bestD = Infinity;
-    for (const id of unvisited) {
-      const d = dist.get(id) ?? Infinity;
-      if (d < bestD) {
-        bestD = d;
+    let bestF = Infinity;
+    for (const id of openSet) {
+      const f = fScore.get(id) ?? Infinity;
+      if (f < bestF) {
+        bestF = f;
         currId = id;
       }
     }
-    if (!currId || bestD === Infinity || currId === endNode.id) break;
-    unvisited.delete(currId);
+
+    if (!currId) break;
+    if (currId === endNode.id) {
+      const pathIds: string[] = [];
+      let cur: string | undefined = endNode.id;
+      while (cur) {
+        pathIds.push(cur);
+        if (cur === startNode.id) break;
+        cur = cameFrom.get(cur);
+      }
+      pathIds.reverse();
+      const pathXZ = pathIds.map((id) => graph.nodes.get(id)!.xz);
+      const totalDist = gScore.get(endNode.id) ?? 0;
+
+      return {
+        found: true,
+        pathXZ,
+        distanceMeters: Math.round(totalDist * 10) / 10,
+        nodeCount: pathXZ.length,
+        algorithm: "A*",
+      };
+    }
+
+    openSet.delete(currId);
+    closedSet.add(currId);
 
     const currNode = graph.nodes.get(currId);
     if (!currNode) continue;
+    const currG = gScore.get(currId) ?? Infinity;
+
     for (const edge of currNode.neighbors) {
-      if (!unvisited.has(edge.to)) continue;
-      const alt = bestD + edge.weight;
-      if (alt < (dist.get(edge.to) ?? Infinity)) {
-        dist.set(edge.to, alt);
-        prev.set(edge.to, currId);
+      if (closedSet.has(edge.to)) continue;
+      const tentativeG = currG + edge.weight;
+      if (tentativeG < (gScore.get(edge.to) ?? Infinity)) {
+        const neighborNode = graph.nodes.get(edge.to);
+        if (!neighborNode) continue;
+        cameFrom.set(edge.to, currId);
+        gScore.set(edge.to, tentativeG);
+        fScore.set(edge.to, tentativeG + heuristicMeters(neighborNode.xz, endNode.xz));
+        openSet.add(edge.to);
       }
     }
   }
 
-  const totalDist = dist.get(endNode.id) ?? Infinity;
-  if (!Number.isFinite(totalDist)) {
-    return {
-      found: false,
-      pathXZ: [],
-      distanceMeters: 0,
-      nodeCount: 0,
-      reason: "No connected road/path route exists between the selected start and destination.",
-    };
-  }
-
-  const pathIds: string[] = [];
-  let cur: string | undefined = endNode.id;
-  while (cur) {
-    pathIds.push(cur);
-    if (cur === startNode.id) break;
-    cur = prev.get(cur);
-  }
-  pathIds.reverse();
-  const pathXZ = pathIds.map((id) => graph.nodes.get(id)!.xz);
-
   return {
-    found: true,
-    pathXZ,
-    distanceMeters: Math.round(totalDist * 10) / 10,
-    nodeCount: pathXZ.length,
+    found: false,
+    pathXZ: [],
+    distanceMeters: 0,
+    nodeCount: 0,
+    algorithm: "A*",
+    reason: "No connected road/path route exists between the selected start and destination.",
   };
 }
