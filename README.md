@@ -1,23 +1,47 @@
 # GeoTwin 3D — Automated Digital Twin Generation Platform
 
-**GeoTwin 3D** is an independent, modular platform that enables administrators to generate, store, inspect, and navigate interactive 3D digital twins of real-world locations with minimal manual intervention.
+**GeoTwin 3D** is a modular geospatial platform that enables administrators to generate, store, inspect, and navigate interactive 3D digital twins of real-world locations from either uploaded site resources, automated OpenStreetMap/DEM acquisition, or LiDAR/photogrammetry datasets.
 
 ---
 
-## Implemented Capabilities (Phases 1–8)
+## Key Capabilities
 
-1. **Mode A — With Resources**  
-   Upload `.geojson` / `.json`, `.pdf` site plans (vector/text/OCR extraction), and reference images (`.jpg`, `.jpeg`, `.png`). Features are validated, georeferenced (with control-point support), merged into a `UnifiedGeographicDataset`, and converted into 3D GLB scenes.
-2. **Mode B — Without Resources**  
-   Search any location via Nominatim, inspect and confirm the Area of Interest (AOI) on a 2D Leaflet map, and automatically acquire OpenStreetMap buildings, roads, pedestrian paths, parks, water bodies, and Copernicus DEM elevation data.
-3. **Phase 5 — Advanced 3D Reconstruction (LiDAR & Photogrammetry)**  
-   Ingest `.las`, `.laz`, and `.ply` point clouds (Open3D / laspy) with Poisson or Alpha-Shape surface reconstruction, or run image-based photogrammetry via COLMAP/PyCOLMAP, with optional reference-geometry comparison.
-4. **Phase 6 — Interactive 3D & First-Person Viewer**  
-   Explore generated GLB models in **Orbit Mode** or ground-level **First-Person Mode** (WASD/Arrows, mouse look, sprint, terrain & building collision), search indexed features, click buildings for provenance metadata, compute A* / GraphHopper routes, and align browser GPS when georeferenced.
-5. **Phase 7 — Persistence, Background Jobs & Quality Reports**  
-   PostgreSQL/PostGIS persistence for projects, jobs, stage logs, and quality reports; Redis caching and distributed locks; RustFS S3-compatible private object storage; automatic interrupted-job recovery and bounded retries.
-6. **Phase 8 — Validation, Performance & Deployment Readiness**  
-   Pre-cached First-Person collision/raycasting for smooth navigation, capped in-scene labels, strict HTTP `413` upload size enforcement, security & geodetic accuracy test suite, RustFS Docker Compose configuration, and deployment documentation.
+| Workflow | Inputs | Output |
+| --- | --- | --- |
+| **Mode A — With Resources** | `.geojson` / `.json`, `.pdf` site plans (vector/text/OCR), reference images (`.jpg`, `.png`) | Validated & georeferenced `UnifiedGeographicDataset` → textured/procedural 3D GLB |
+| **Mode B — Without Resources** | Location name or address (Nominatim geocoding + interactive AOI confirmation) | OSM buildings, roads, paths, parks, water + Copernicus DEM → 3D GLB |
+| **Phase 5 — LiDAR & Photogrammetry** | `.las`, `.laz`, `.ply` point clouds, overlapping photos (COLMAP), or `.glb`/`.obj`/`.ply` reference models | Poisson / Ball-Pivoting / Alpha-Shape mesh → validated 3D GLB |
+| **Phase 6 — Interactive 3D & FPP Viewer** | Generated GLB + manifest + `UnifiedGeographicDataset` | Orbit & First-Person (WASD/mouse-look, collision, terrain following), search, A* / GraphHopper routing, GPS |
+| **Phase 7 & 8 — Persistence & Operations** | PostgreSQL/PostGIS, Redis, RustFS S3 object storage | Persistent projects/jobs/logs, quality reports, bounded retries, private S3 storage |
+
+---
+
+## System Architecture
+
+```text
+┌───────────────────────────┐        HTTP / REST         ┌──────────────────────────────────┐
+│  React + TypeScript UI    │ ◄────────────────────────► │  FastAPI Backend (Python 3.11+)  │
+│  • Admin Dashboard        │                            │  • Mode A: GeoJSON / PDF / Image │
+│  • Leaflet 2D Map Preview │                            │  • Mode B: Nominatim / Overpass  │
+│  • Three.js / R3F 3D/FPP  │                            │  • Phase 3: Procedural GLB       │
+└───────────────────────────┘                            │  • Phase 5: Open3D / pycolmap    │
+                                                         └───────┬──────────┬──────────┬────┘
+                                                                 │          │          │
+                                               ┌─────────────────▼──┐  ┌────▼─────┐  ┌─▼──────────────┐
+                                               │ PostgreSQL/PostGIS │  │  Redis   │  │ RustFS (S3)    │
+                                               │ Projects, Jobs,    │  │ API TTL  │  │ Private Bucket │
+                                               │ Spatial Features   │  │ & Locks  │  │ GLBs & Uploads │
+                                               └────────────────────┘  └──────────┘  └────────────────┘
+```
+
+---
+
+## Tech Stack
+
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Leaflet, Three.js, React Three Fiber, React Three Drei
+- **Backend & Geospatial:** Python 3.11+, FastAPI, Pydantic, GeoPandas, Shapely, PyProj, Rasterio, PyMuPDF, OpenCV, Tesseract OCR
+- **3D & Reconstruction:** Trimesh, Open3D, `laspy`, `pycolmap` (COLMAP SfM)
+- **Infrastructure:** PostgreSQL 16 + PostGIS 3.4, Redis 7, RustFS (S3-compatible private object storage), Docker & Docker Compose
 
 ---
 
@@ -25,48 +49,50 @@
 
 ```text
 AutomatedGeoTwin/
-├── backend/                 # FastAPI backend, geospatial/3D/LiDAR pipelines, DB & storage services, pytest suite
+├── backend/                 # FastAPI app, geospatial/3D/LiDAR pipelines, DB & RustFS services, pytest suite
 ├── contracts/               # Shared API contract specification
 ├── docs/                    # Architecture, data sources, pipeline, accuracy, deployment, roadmap
 ├── frontend/                # React + TypeScript + Vite + Tailwind + Three.js/R3F admin UI & 3D viewer
-├── infra/                   # Database initialization scripts (PostGIS)
-├── docker-compose.yml       # Local/prod stack (Postgres/PostGIS, Redis, RustFS, FastAPI, Frontend)
+├── infra/                   # PostgreSQL/PostGIS initialization scripts
+├── docker-compose.yml       # Full stack (PostGIS, Redis, RustFS, FastAPI, Frontend)
 └── .env.example             # Environment variable template (no real secrets)
 ```
 
 ---
 
-## Quick Start (Docker Compose)
+## Quick Start
 
-1. Copy `.env.example` to `.env` and set non-default credentials:
+### Option 1: Docker Compose (Recommended)
+
+1. Copy `.env.example` to `.env` and configure non-default credentials:
    ```bash
    cp .env.example .env
    ```
-2. Start all services:
+2. Build and start all services:
    ```bash
    docker compose up -d --build
    ```
-3. Access the services:
+3. Open the services:
    - **Admin Dashboard & 3D Viewer:** `http://localhost:5173`
-   - **FastAPI Backend & Swagger Docs:** `http://localhost:8000/docs`
+   - **FastAPI Swagger Docs:** `http://localhost:8000/docs`
    - **Readiness Check:** `http://localhost:8000/api/v1/health/ready`
    - **RustFS Console:** `http://localhost:9001`
 
----
+### Option 2: Hybrid Local Development
 
-## Local Development (Without Docker for API/UI)
+Run `postgres`, `redis`, and `rustfs` in Docker (`docker compose up -d postgres redis rustfs`), then run the backend and frontend locally:
 
-### Backend
 ```bash
+# Backend
 cd backend
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows: .venv\Scripts\activate  |  Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-### Frontend
 ```bash
+# Frontend
 cd frontend
 npm install
 npm run dev
@@ -74,7 +100,21 @@ npm run dev
 
 ---
 
-## Testing & Verification
+## Core API Endpoints
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/v1/health` & `GET /api/v1/health/ready` | Liveness and PostgreSQL / Redis / RustFS readiness checks |
+| `GET /api/v1/health/storage` | Live RustFS bucket object count and total stored bytes |
+| `POST /api/v1/geo/geocode` & `POST /api/v1/geo/validate-aoi` | Nominatim location search and AOI bounding-box validation |
+| `POST /api/v1/resources/upload` | Mode A upload (`.geojson`, `.json`, `.pdf`, `.jpg`, `.png`) to RustFS |
+| `POST /api/v1/jobs` & `GET /api/v1/jobs/{job_id}` | Create, poll, and retry background generation jobs |
+| `GET /api/v1/projects` & `GET /api/v1/projects/overview` | Persistent project history, filtering, and dashboard KPIs |
+| `POST /api/v1/reconstruction/sessions` | Phase 5 LiDAR / photogrammetry / reference-model reconstruction |
+
+---
+
+## Testing & Build Verification
 
 ```bash
 # Backend unit & integration tests
@@ -91,13 +131,17 @@ npm run build
 
 ## Accuracy & Data Provenance Principles
 
-GeoTwin 3D distinguishes **source-verified geometry**, **estimated geometry** (e.g., fallback building heights or road widths), **reconstructed geometry** (LiDAR/photogrammetry), and **unreferenced local models**. It never fabricates numerical accuracy percentages or survey-grade claims without reference measurements.
+- **Source-verified**, **estimated** (e.g., fallback building heights or road widths), **reconstructed** (LiDAR/photogrammetry), and **unreferenced local** geometries are tracked separately in every quality report.
+- Numerical accuracy percentages or survey-grade claims are never fabricated without ground-truth reference measurements.
+- Credentials, API keys, and `.env` files remain strictly on the backend and are excluded from version control via `.gitignore`.
+
+---
 
 ## Documentation
 
-- [Deployment & Operations Guide](docs/DEPLOYMENT.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Data Sources & Licences](docs/DATA_SOURCES.md)
 - [Generation Pipeline](docs/GENERATION_PIPELINE.md)
 - [Accuracy & Validation Framework](docs/ACCURACY_AND_VALIDATION.md)
+- [Deployment & Operations Guide](docs/DEPLOYMENT.md)
 - [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md)
