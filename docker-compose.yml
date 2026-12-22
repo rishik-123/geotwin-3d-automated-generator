@@ -1,6 +1,8 @@
 services:
   postgres:
-    image: postgis/postgis:17-3.5-alpine
+    build:
+      context: ./infra/postgres
+      dockerfile: Dockerfile
     container_name: geotwin-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-geotwin}
