@@ -474,7 +474,14 @@ export function Viewer3DShell({
       return;
     }
 
-    // Try GraphHopper pedestrian routing via backend first when geographic coords are available
+    // 1. Run local A* on the densified OSM road + pedestrian footpath graph first
+    const localRes = findShortestRoute(roadGraph, startFeat.centerXZ, endFeat.centerXZ);
+    if (localRes.found) {
+      setRouteResult(localRes);
+      return;
+    }
+
+    // 2. Fallback to GraphHopper pedestrian routing if local OSM paths are disconnected
     if (startFeat.lonLat && endFeat.lonLat && manifest) {
       try {
         const gh = await apiClient.computeWalkingRoute(startFeat.lonLat, endFeat.lonLat);
@@ -494,12 +501,11 @@ export function Viewer3DShell({
           return;
         }
       } catch {
-        // Fall back cleanly to local A* road graph if GraphHopper is offline or rate-limited
+        // Ignore if GraphHopper is offline
       }
     }
 
-    const res = findShortestRoute(roadGraph, startFeat.centerXZ, endFeat.centerXZ);
-    setRouteResult(res);
+    setRouteResult(localRes);
   };
 
   const labels: SceneLabel[] = useMemo(() => {

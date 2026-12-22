@@ -3,7 +3,6 @@ import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import type { IndexedFeature } from "../../utils/sceneIndex";
 import type { RouteResult } from "../../utils/roadGraph";
-import { sampleWalkableGroundY } from "./FirstPersonController";
 
 interface Props {
   sceneObj: THREE.Group | null;
@@ -14,10 +13,33 @@ interface Props {
   gpsXZ: [number, number] | null;
 }
 
+/** Sample ONLY terrain* meshes so elevated/legacy road meshes never push the blue route into the sky. */
+function sampleTerrainOnlyY(
+  x: number,
+  z: number,
+  sceneObj: THREE.Group | null,
+  raycaster: THREE.Raycaster,
+  fallbackY: number
+): number {
+  if (!sceneObj) return fallbackY;
+  const terrainMeshes: THREE.Object3D[] = [];
+  sceneObj.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh && (obj.name || "").startsWith("terrain")) {
+      terrainMeshes.push(obj);
+    }
+  });
+  if (terrainMeshes.length === 0) return fallbackY;
+  raycaster.set(new THREE.Vector3(x, 2000, z), new THREE.Vector3(0, -1, 0));
+  raycaster.far = 5000;
+  const hits = raycaster.intersectObjects(terrainMeshes, false);
+  raycaster.far = Infinity;
+  return hits.length > 0 ? hits[0].point.y : fallbackY;
+}
+
 /**
  * Renders 3D visual overlays on top of the loaded digital twin:
  * 1. Selected building/feature highlight ring and beacon.
- * 2. Google Maps-style glowing blue navigation path draped directly on the terrain/road surface.
+ * 2. Google Maps-style blue A* navigation path hugging the terrain surface (0.35m above ground).
  * 3. Georeferenced browser GPS marker (only when CRS + local origin are valid).
  */
 export function SceneOverlays({
@@ -31,7 +53,7 @@ export function SceneOverlays({
   const selectionRingPts = useMemo(() => {
     if (!selectedFeature || !highlightEnabled) return null;
     const rc = new THREE.Raycaster();
-    const gY = sampleWalkableGroundY(
+    const gY = sampleTerrainOnlyY(
       selectedFeature.centerXZ[0],
       selectedFeature.centerXZ[1],
       sceneObj,
@@ -43,11 +65,11 @@ export function SceneOverlays({
       return selectedFeature.polygonRingsXZ[0].map(([x, z]) => new THREE.Vector3(x, y, z));
     }
     if (selectedFeature.lineCoordsXZ && selectedFeature.lineCoordsXZ.length >= 2) {
-      return selectedFeature.lineCoordsXZ.map(([x, z]) => new THREE.Vector3(x, gY + 1.0, z));
+      return selectedFeature.lineCoordsXZ.map(([x, z]) => new THREE.Vector3(x, gY + 0.6, z));
     }
     const [cx, cz] = selectedFeature.centerXZ;
     const r = 6;
-    const y = gY + 2;
+    const y = gY + 1.5;
     return [
       new THREE.Vector3(cx - r, y, cz - r),
       new THREE.Vector3(cx + r, y, cz - r),
@@ -57,17 +79,14 @@ export function SceneOverlays({
     ];
   }, [selectedFeature, highlightEnabled, routeBaseY, sceneObj]);
 
-  // Drape every waypoint onto the actual terrain/road surface so the blue line is NEVER buried under slopes
-  const routeData = useMemo(() => {
+  // Keep blue route strictly on terrain + 0.35m (straight polyline, no CatmullRom vertical overshoot)
+  const routePts = useMemo(() => {
     if (!routeResult?.found || routeResult.pathXZ.length < 2) return null;
     const rc = new THREE.Raycaster();
-    const pts = routeResult.pathXZ.map(([x, z]) => {
-      const gy = sampleWalkableGroundY(x, z, sceneObj, rc, routeBaseY);
-      return new THREE.Vector3(x, gy + 0.9, z);
+    return routeResult.pathXZ.map(([x, z]) => {
+      const gy = sampleTerrainOnlyY(x, z, sceneObj, rc, routeBaseY);
+      return new THREE.Vector3(x, gy + 0.35, z);
     });
-    const curve = new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.05);
-    const tubeGeo = new THREE.TubeGeometry(curve, Math.max(pts.length * 4, 24), 1.35, 8, false);
-    return { pts, tubeGeo };
   }, [routeResult, routeBaseY, sceneObj]);
 
   return (
@@ -89,34 +108,30 @@ export function SceneOverlays({
         </>
       )}
 
-      {/* Google Maps-style Blue Navigation Route */}
-      {routeData && (
+      {/* Ground-Hugging Google Maps-style Blue A* Route */}
+      {routePts && (
         <>
-          <mesh geometry={routeData.tubeGeo}>
-            <meshStandardMaterial
-              color="#1d4ed8"
-              emissive="#2563eb"
-              emissiveIntensity={0.75}
-              roughness={0.25}
-            />
-          </mesh>
+          {/* Outer royal-blue line */}
+          <Line points={routePts} color="#1d4ed8" lineWidth={8} />
+          {/* Bright sky-blue inner core */}
           <Line
-            points={routeData.pts.map((p) => new THREE.Vector3(p.x, p.y + 0.8, p.z))}
+            points={routePts.map((p) => new THREE.Vector3(p.x, p.y + 0.08, p.z))}
             color="#60a5fa"
-            lineWidth={5}
+            lineWidth={3.5}
           />
-          <mesh position={[routeData.pts[0].x, routeData.pts[0].y + 2.5, routeData.pts[0].z]}>
-            <sphereGeometry args={[2.4, 16, 16]} />
+          {/* Start pin (green) and Destination pin (red) */}
+          <mesh position={[routePts[0].x, routePts[0].y + 1.8, routePts[0].z]}>
+            <sphereGeometry args={[1.6, 16, 16]} />
             <meshStandardMaterial color="#22c55e" emissive="#15803d" emissiveIntensity={0.7} />
           </mesh>
           <mesh
             position={[
-              routeData.pts[routeData.pts.length - 1].x,
-              routeData.pts[routeData.pts.length - 1].y + 2.5,
-              routeData.pts[routeData.pts.length - 1].z,
+              routePts[routePts.length - 1].x,
+              routePts[routePts.length - 1].y + 1.8,
+              routePts[routePts.length - 1].z,
             ]}
           >
-            <sphereGeometry args={[2.6, 16, 16]} />
+            <sphereGeometry args={[1.8, 16, 16]} />
             <meshStandardMaterial color="#ef4444" emissive="#b91c1c" emissiveIntensity={0.7} />
           </mesh>
         </>

@@ -1,7 +1,7 @@
 import type { GenerationManifest, UnifiedGeographicDataset } from "../types/api";
 import { lonLatToLocalXZ } from "./geoCoords";
 
-/** Represents a snapped intersection or vertex node in the local-metric road/path graph. */
+/** Represents a snapped intersection or densified node in the local-metric road/path graph. */
 export interface RoadGraphNode {
   id: string;
   xz: [number, number];
@@ -24,14 +24,18 @@ export interface RouteResult {
   reason?: string;
 }
 
-/** Quantize (x, z) to a 1.5m grid cell so nearby road endpoints snap into connected intersections. */
-function quantizeKey(x: number, z: number, cellM = 1.5): string {
+/** Quantize (x, z) to a 2.5m grid cell so T-junctions and nearby endpoints snap together. */
+function quantizeKey(x: number, z: number, cellM = 2.5): string {
   const qx = Math.round(x / cellM);
   const qz = Math.round(z / cellM);
   return `${qx}_${qz}`;
 }
 
-/** Build a connected road and pedestrian-path graph from a UnifiedGeographicDataset. */
+/**
+ * Build a connected road and pedestrian-path graph from a UnifiedGeographicDataset.
+ * Densifies segments every 3.5m so T-junctions and mid-block intersections connect cleanly
+ * instead of forcing long detours around the neighborhood.
+ */
 export function buildRoadGraph(
   dataset?: UnifiedGeographicDataset | null,
   manifest?: GenerationManifest | null
@@ -52,6 +56,15 @@ export function buildRoadGraph(
     return node;
   };
 
+  const addEdge = (a: RoadGraphNode, b: RoadGraphNode) => {
+    if (a.id === b.id) return;
+    if (a.neighbors.some((n) => n.to === b.id)) return;
+    const dist = Math.hypot(b.xz[0] - a.xz[0], b.xz[1] - a.xz[1]);
+    a.neighbors.push({ to: b.id, weight: dist });
+    b.neighbors.push({ to: a.id, weight: dist });
+    edgeCount += 1;
+  };
+
   const addLine = (coords: number[][]) => {
     const ptsXZ: [number, number][] = [];
     for (const c of coords) {
@@ -60,13 +73,17 @@ export function buildRoadGraph(
       if (xz) ptsXZ.push(xz);
     }
     for (let i = 0; i < ptsXZ.length - 1; i++) {
-      const a = getOrCreateNode(ptsXZ[i][0], ptsXZ[i][1]);
-      const b = getOrCreateNode(ptsXZ[i + 1][0], ptsXZ[i + 1][1]);
-      if (a.id === b.id) continue;
-      const dist = Math.hypot(b.xz[0] - a.xz[0], b.xz[1] - a.xz[1]);
-      a.neighbors.push({ to: b.id, weight: dist });
-      b.neighbors.push({ to: a.id, weight: dist });
-      edgeCount += 1;
+      const [x0, z0] = ptsXZ[i];
+      const [x1, z1] = ptsXZ[i + 1];
+      const segLen = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.max(1, Math.ceil(segLen / 3.5));
+      let prevNode = getOrCreateNode(x0, z0);
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const currNode = getOrCreateNode(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
+        addEdge(prevNode, currNode);
+        prevNode = currNode;
+      }
     }
   };
 
