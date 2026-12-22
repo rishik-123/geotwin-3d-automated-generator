@@ -1,3 +1,7 @@
+/**
+ * Interactive Phase 3/6 3D Digital Twin Viewer built with React Three Fiber.
+ * Supports GLB loading, Orbit & First-Person camera modes, object selection, feature search, routing, and GPS.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { GizmoHelper, GizmoViewport, Html, OrbitControls, Sky } from "@react-three/drei";
