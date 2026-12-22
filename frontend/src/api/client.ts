@@ -1,6 +1,7 @@
 import type {
   AOIValidationResult,
   ConflictResolution,
+  DashboardOverview,
   GenerationManifest,
   GeocodingSearchResponse,
   HealthResponse,
@@ -42,6 +43,8 @@ export const apiClient = {
   getHealth: () => request<HealthResponse>("/api/v1/health"),
   getReadiness: () => request<ReadinessResponse>("/api/v1/health/ready"),
   listProjects: () => request<ProjectSummary[]>("/api/v1/projects"),
+  getOverview: () => request<DashboardOverview>("/api/v1/projects/overview"),
+  getReportExportUrl: (jobId: string) => `${API_BASE}/api/v1/jobs/${jobId}/report/export`,
   listJobs: () => request<JobResponse[]>("/api/v1/jobs"),
   getJob: (jobId: string) => request<JobResponse>(`/api/v1/jobs/${jobId}`),
   createJob: (payload: JobCreateRequest) =>

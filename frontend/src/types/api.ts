@@ -33,6 +33,23 @@ export interface ProjectSummary {
   updated_at: string;
 }
 
+export interface DashboardOverview {
+  total_projects: number;
+  total_jobs: number;
+  active_jobs: number;
+  completed_jobs: number;
+  failed_jobs: number;
+  storage: {
+    backend?: string;
+    bucket?: string;
+    status?: string;
+    object_count?: number;
+    models_count?: number;
+    resources_count?: number;
+    total_bytes?: number;
+  };
+}
+
 export interface WithResourcesInput {
   geojson_filename?: string | null;
   geojson_feature_count?: number | null;
