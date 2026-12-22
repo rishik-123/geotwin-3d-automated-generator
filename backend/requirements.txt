@@ -19,5 +19,9 @@ pillow==11.0.0
 pymupdf==1.25.1
 opencv-python-headless==4.10.0.84
 pytesseract==0.3.13
+open3d==0.20.0
+laspy==2.7.0
+lazrs==0.8.2
+pycolmap==4.2.1
 pytest==8.3.4
 httpx==0.28.1
