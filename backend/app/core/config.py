@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from typing import Optional
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -82,6 +83,16 @@ class Settings(BaseSettings):
     provider_timeout_seconds: float = 25.0
     provider_max_retries: int = 2
     cache_ttl_seconds: int = 86400
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_database_url(cls, v: str) -> str:
+        if isinstance(v, str):
+            if v.startswith("postgres://"):
+                return "postgresql+psycopg://" + v[len("postgres://") :]
+            if v.startswith("postgresql://"):
+                return "postgresql+psycopg://" + v[len("postgresql://") :]
+        return v
 
     model_config = SettingsConfigDict(
         env_file=".env",
