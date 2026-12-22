@@ -775,11 +775,17 @@ export function Viewer3DShell({
             gpsXZ={gpsAlignedXZ}
           />
 
+          {/* Building & Landmark Labels visible in both Orbit and First-Person modes */}
           {sceneObj &&
             visibility.labels &&
-            cameraMode === "orbit" &&
             labels.map((lbl, idx) => (
-              <Html key={`${lbl.text}-${idx}`} position={lbl.position} center zIndexRange={[10, 0]}>
+              <Html
+                key={`${lbl.text}-${idx}`}
+                position={lbl.position}
+                center
+                distanceFactor={cameraMode === "first_person" ? 115 : undefined}
+                zIndexRange={[10, 0]}
+              >
                 <div
                   className={`pointer-events-none whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-semibold shadow-md backdrop-blur-sm ${labelBadgeClasses(
                     lbl.category
