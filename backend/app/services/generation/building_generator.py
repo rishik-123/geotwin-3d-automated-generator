@@ -228,24 +228,32 @@ def generate_buildings(
             if poly.is_empty or poly.area < 2.0:
                 continue
             try:
-                ground_y = terrain.sample_elevation_at(poly.centroid.x, -poly.centroid.y)
-                walls_mesh, wall_uvs = _build_textured_walls(poly, ground_y, height_m)
+                # Sample terrain at all exterior corners + centroid so buildings never float on slopes
+                sample_pts = list(poly.exterior.coords) + [(poly.centroid.x, poly.centroid.y)]
+                corner_elevs = [terrain.sample_elevation_at(float(px), -float(py)) for px, py in sample_pts]
+                min_gy = min(corner_elevs)
+                max_gy = max(corner_elevs)
+                base_y = min_gy - 1.5
+                top_y = max_gy + height_m
+                effective_h = top_y - base_y
+
+                walls_mesh, wall_uvs = _build_textured_walls(poly, base_y, effective_h)
                 materials.apply_material(walls_mesh, facade_key, uv=wall_uvs)
 
-                roof_mesh = _build_flat_roof(poly, ground_y + height_m)
+                roof_mesh = _build_flat_roof(poly, top_y)
                 materials.apply_material(roof_mesh, roof_key)
 
                 suffix = "" if p_idx == 0 else f"_p{p_idx}"
                 meshes.append((f"{base_node_name}{suffix}_walls", walls_mesh))
                 meshes.append((f"{base_node_name}{suffix}_roof", roof_mesh))
 
-                for d_name, d_mesh in _build_rooftop_details(poly, ground_y + height_m, semantic_type, materials):
+                for d_name, d_mesh in _build_rooftop_details(poly, top_y, semantic_type, materials):
                     meshes.append((f"{base_node_name}{suffix}_{d_name}", d_mesh))
 
                 if label_xyz is None:
                     label_xyz = [
                         round(float(poly.centroid.x), 2),
-                        round(float(ground_y + height_m + 3.0), 2),
+                        round(float(top_y + 3.0), 2),
                         round(float(-poly.centroid.y), 2),
                     ]
                 generated_any = True
