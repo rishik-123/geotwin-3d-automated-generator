@@ -205,6 +205,7 @@ async def _run_without_resources_acquisition(
             _fail_job(store, job_id, "Stage 1: Geocoding", "geocoding", 12, str(exc))
             return
 
+    # Stage 2: Boundary Resolution
     store.update_job(
         job_id,
         current_stage="Stage 2: Boundary Resolution",

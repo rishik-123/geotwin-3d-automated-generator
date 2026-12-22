@@ -10,6 +10,7 @@ import numpy as np
 import open3d as o3d
 import pytest
 
+
 from app.core.config import get_settings
 from app.main import app
 from app.schemas.reconstruction import ControlPointPair, ReconstructionConfig
@@ -364,6 +365,7 @@ def test_real_photogrammetry_colmap_to_glb_on_rustfs() -> None:
     assert report["imported_point_count"] >= 20
     assert report["reconstructed_face_count"] > 20
     assert st["glb_bucket"] == settings.s3_bucket_name
+
 
     glb_res = client.get(f"/api/v1/reconstruction/sessions/{sid}/model")
     assert glb_res.status_code == 200
