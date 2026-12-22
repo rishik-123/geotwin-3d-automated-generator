@@ -365,7 +365,6 @@ def test_real_photogrammetry_colmap_to_glb_on_rustfs() -> None:
     assert report["reconstructed_face_count"] > 20
     assert st["glb_bucket"] == settings.s3_bucket_name
 
-
     glb_res = client.get(f"/api/v1/reconstruction/sessions/{sid}/model")
     assert glb_res.status_code == 200
     assert glb_res.content[:4] == b"glTF"
