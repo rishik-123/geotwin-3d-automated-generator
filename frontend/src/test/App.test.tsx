@@ -1,3 +1,6 @@
+/**
+ * Unit tests for the root GeoTwin 3D Admin Dashboard navigation and mode switching.
+ */
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import App from "../App";

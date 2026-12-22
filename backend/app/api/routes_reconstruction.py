@@ -47,6 +47,11 @@ async def upload_reconstruction_assets(
     uploaded: list[ReconstructionAssetRecord] = []
     for f in files:
         data = await f.read()
+        if len(data) > settings.max_resource_file_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"File '{f.filename}' exceeds maximum allowed size ({settings.max_resource_file_bytes} bytes).",
+            )
         try:
             rec = reconstruction_service.add_uploaded_asset(
                 session_id=session_id,

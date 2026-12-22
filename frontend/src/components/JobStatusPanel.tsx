@@ -1,3 +1,6 @@
+/**
+ * Displays live pipeline stage progress, execution logs, error details, and retry controls for a generation job.
+ */
 import { useMemo, useState } from "react";
 import { Activity, AlertCircle, CheckCircle2, Clock, Loader2, RotateCcw } from "lucide-react";
 import type { JobResponse } from "../types/api";

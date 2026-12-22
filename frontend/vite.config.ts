@@ -1,3 +1,6 @@
+/**
+ * Vite build, dev server, and Vitest jsdom test runner configuration.
+ */
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 

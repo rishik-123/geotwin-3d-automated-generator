@@ -1,3 +1,7 @@
+/**
+ * Typed HTTP client for communicating with the GeoTwin 3D FastAPI backend.
+ * Covers health checks, geocoding, resource uploads, 3D generation, reconstruction, and project history.
+ */
 import type {
   AOIValidationResult,
   ConflictResolution,

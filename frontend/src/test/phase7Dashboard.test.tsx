@@ -1,3 +1,6 @@
+/**
+ * Unit tests for Phase 7 persistent project history filtering, job status/retry, and quality report panels.
+ */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import type { DashboardOverview, JobResponse } from "../types/api";

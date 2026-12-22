@@ -1,3 +1,6 @@
+/**
+ * Renders the Phase 7/8 quality and data-provenance report, distinguishing verified, estimated, and missing data.
+ */
 import { Download, ShieldAlert } from "lucide-react";
 import { apiClient } from "../api/client";
 import type { QualityReport } from "../types/api";

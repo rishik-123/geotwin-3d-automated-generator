@@ -1,3 +1,7 @@
+/**
+ * Interactive Phase 3/6 3D Digital Twin Viewer built with React Three Fiber.
+ * Supports GLB loading, Orbit & First-Person camera modes, object selection, feature search, routing, and GPS.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { GizmoHelper, GizmoViewport, Html, OrbitControls, Sky } from "@react-three/drei";
@@ -32,7 +36,7 @@ import type {
   SceneLabel,
   UnifiedGeographicDataset,
 } from "../types/api";
-import { hasGeographicReference, lonLatToLocalXZ } from "../utils/geoCoords";
+import { hasGeographicReference, localXZToLonLat, lonLatToLocalXZ } from "../utils/geoCoords";
 import { buildRoadGraph, findShortestRoute, type RouteResult } from "../utils/roadGraph";
 import { buildFeatureIndex, findFeatureAtPoint, searchFeatures, type IndexedFeature } from "../utils/sceneIndex";
 import { FirstPersonController } from "./viewer/FirstPersonController";
@@ -133,19 +137,22 @@ function labelBadgeClasses(category: string): string {
   }
 }
 
-const PRIORITY_CATEGORIES = new Set(["religious", "hospital", "park", "heritage"]);
+const PRIORITY_CATEGORIES = new Set(["religious", "hospital", "park", "heritage", "stadium"]);
 
 function CameraFlyHelper({
   flyTo,
   controlsRef,
+  cameraXZRef,
   onDone,
 }: {
   flyTo: { pos: THREE.Vector3; target: THREE.Vector3 } | null;
   controlsRef: React.MutableRefObject<OrbitControlsImpl | null>;
+  cameraXZRef: React.MutableRefObject<[number, number]>;
   onDone: () => void;
 }) {
   const { camera } = useThree();
   useFrame(() => {
+    cameraXZRef.current = [camera.position.x, camera.position.z];
     if (!flyTo || !controlsRef.current) return;
     camera.position.lerp(flyTo.pos, 0.14);
     controlsRef.current.target.lerp(flyTo.target, 0.14);
@@ -173,6 +180,7 @@ export function Viewer3DShell({
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const cameraXZRef = useRef<[number, number]>([0, 0]);
 
   const [sceneObj, setSceneObj] = useState<THREE.Group | null>(null);
   const [loadingPct, setLoadingPct] = useState<number | null>(null);
@@ -218,26 +226,69 @@ export function Viewer3DShell({
     [featureIndex, searchQuery]
   );
 
+  const [sceneCenterXZ, setSceneCenterXZ] = useState<[number, number]>([0, 0]);
   const roadGraph = useMemo(() => buildRoadGraph(dataset, manifest), [dataset, manifest]);
 
-  // Nearest road node to scene center so First-Person spawns right on a street
-  const roadSpawnXZ = useMemo<[number, number] | undefined>(() => {
+  // Spawn near the actual buildings' center (or nearest road within 150m of buildings)
+  const roadSpawnXZ = useMemo<[number, number]>(() => {
     let best: [number, number] | undefined;
     let bestD = Infinity;
     for (const n of roadGraph.nodes.values()) {
-      const d = n.xz[0] * n.xz[0] + n.xz[1] * n.xz[1];
+      const dx = n.xz[0] - sceneCenterXZ[0];
+      const dz = n.xz[1] - sceneCenterXZ[1];
+      const d = dx * dx + dz * dz;
       if (d < bestD) {
         bestD = d;
         best = n.xz;
       }
     }
-    return best;
-  }, [roadGraph]);
+    return best && bestD <= 150 * 150 ? best : sceneCenterXZ;
+  }, [roadGraph, sceneCenterXZ]);
 
-  const routableFeatures = useMemo(
-    () => featureIndex.filter((f) => f.layer === "building" || f.layer === "poi" || f.layer === "park"),
-    [featureIndex]
-  );
+  // Prioritize landmarks + unique named buildings/POIs so A-B duplicates never cut off C-Z places
+  const routableFeatures = useMemo(() => {
+    const candidates = featureIndex.filter(
+      (f) => f.layer === "building" || f.layer === "poi" || f.layer === "park"
+    );
+    const isUnnamed = (name: string) =>
+      /^(Building|Road|Path|POI|Park|Water)\s+\(/i.test(name) ||
+      /^(Apartments|Residential|House|Building|Commercial|School|Shop|Hotel)\s+#\d+$/i.test(name);
+    const isLandmark = (f: (typeof candidates)[number]) =>
+      PRIORITY_CATEGORIES.has(f.category) ||
+      /stadium|hospital|station|masjid|temple|church|college|school|university|museum|hotel|garden|park|ground|mall|airport/i.test(
+        f.name
+      );
+
+    // Deduplicate by normalized name (preferring landmarks/POIs)
+    const uniqueMap = new Map<string, (typeof candidates)[number]>();
+    for (const f of candidates) {
+      const trimmed = f.name.trim();
+      if (!trimmed || isUnnamed(trimmed)) continue;
+      const key = trimmed.toLowerCase();
+      const existing = uniqueMap.get(key);
+      if (!existing || (isLandmark(f) && !isLandmark(existing))) {
+        uniqueMap.set(key, f);
+      }
+    }
+
+    const uniqueNamed = Array.from(uniqueMap.values()).sort((a, b) => {
+      const aLand = isLandmark(a) ? 0 : 1;
+      const bLand = isLandmark(b) ? 0 : 1;
+      if (aLand !== bLand) return aLand - bLand;
+      return a.name.localeCompare(b.name);
+    });
+
+    const baseList = uniqueNamed.length >= 2 ? uniqueNamed.slice(0, 500) : candidates.slice(0, 100);
+    // Always preserve manually clicked Set Start / Set Dest / Selected building in dropdown
+    const extraIds = [startFeatureId, endFeatureId, selectedFeature?.id].filter(Boolean) as string[];
+    for (const eid of extraIds) {
+      if (!baseList.some((f) => f.id === eid)) {
+        const found = candidates.find((f) => f.id === eid);
+        if (found) baseList.unshift(found);
+      }
+    }
+    return baseList;
+  }, [featureIndex, startFeatureId, endFeatureId, selectedFeature]);
 
   const gpsAlignedXZ = useMemo(() => {
     if (!gpsEnabled || !gpsReading || !manifest || !hasGeographicReference(manifest)) return null;
@@ -310,6 +361,7 @@ export function Viewer3DShell({
           const center = new THREE.Vector3();
           targetBox.getSize(size);
           targetBox.getCenter(center);
+          setSceneCenterXZ([center.x, center.z]);
 
           const span = Math.max(size.x, size.z, 150);
           const aerialDist = Math.min(Math.max(span * 0.42, 180), 650);
@@ -460,9 +512,10 @@ export function Viewer3DShell({
   };
 
   const handleCalculateRoute = async () => {
-    const startFeat = routableFeatures.find((f) => f.id === startFeatureId);
+    const isCurrentCam = startFeatureId === "__current_camera__";
+    const startFeat = isCurrentCam ? null : routableFeatures.find((f) => f.id === startFeatureId);
     const endFeat = routableFeatures.find((f) => f.id === endFeatureId);
-    if (!startFeat || !endFeat) {
+    if ((!isCurrentCam && !startFeat) || !endFeat) {
       setRouteResult({
         found: false,
         pathXZ: [],
@@ -474,17 +527,37 @@ export function Viewer3DShell({
       return;
     }
 
+    const startXZ: [number, number] = isCurrentCam ? cameraXZRef.current : startFeat!.centerXZ;
+    const startLonLat: [number, number] | null = isCurrentCam
+      ? manifest
+        ? localXZToLonLat(startXZ[0], startXZ[1], manifest)
+        : null
+      : startFeat!.lonLat;
+
     // 1. Run local A* on the densified OSM road + pedestrian footpath graph first
-    const localRes = findShortestRoute(roadGraph, startFeat.centerXZ, endFeat.centerXZ);
+    const localRes = findShortestRoute(roadGraph, startXZ, endFeat.centerXZ);
     if (localRes.found) {
-      setRouteResult(localRes);
+      const firstPt = localRes.pathXZ[0];
+      const prependStart =
+        isCurrentCam &&
+        firstPt &&
+        Math.hypot(firstPt[0] - startXZ[0], firstPt[1] - startXZ[1]) > 2.0;
+      setRouteResult(
+        prependStart
+          ? {
+              ...localRes,
+              pathXZ: [startXZ, ...localRes.pathXZ],
+              nodeCount: localRes.pathXZ.length + 1,
+            }
+          : localRes
+      );
       return;
     }
 
     // 2. Fallback to GraphHopper pedestrian routing if local OSM paths are disconnected
-    if (startFeat.lonLat && endFeat.lonLat && manifest) {
+    if (startLonLat && endFeat.lonLat && manifest) {
       try {
-        const gh = await apiClient.computeWalkingRoute(startFeat.lonLat, endFeat.lonLat);
+        const gh = await apiClient.computeWalkingRoute(startLonLat, endFeat.lonLat);
         const pathXZ: [number, number][] = [];
         for (const [lon, lat] of gh.coordinates) {
           const xz = lonLatToLocalXZ(lon, lat, manifest);
@@ -493,9 +566,9 @@ export function Viewer3DShell({
         if (pathXZ.length >= 2) {
           setRouteResult({
             found: true,
-            pathXZ,
+            pathXZ: isCurrentCam ? [startXZ, ...pathXZ] : pathXZ,
             distanceMeters: gh.distance_m,
-            nodeCount: pathXZ.length,
+            nodeCount: pathXZ.length + (isCurrentCam ? 1 : 0),
             algorithm: "A*",
           });
           return;
@@ -510,13 +583,23 @@ export function Viewer3DShell({
 
   const labels: SceneLabel[] = useMemo(() => {
     const raw = manifest?.labels ?? [];
+    const seen = new Set<string>();
+    const deduped: SceneLabel[] = [];
+    for (const l of raw) {
+      const k = l.text.trim().toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      deduped.push(l);
+    }
     const isPriority = (l: SceneLabel) =>
       PRIORITY_CATEGORIES.has(l.category) ||
       /stadium|hospital|station|masjid|temple|church|college|school|garden|park/i.test(l.text);
-    const prioritized = raw.filter(isPriority);
-    const others = raw.filter((l) => !isPriority(l));
-    return [...prioritized, ...others].slice(0, 200);
-  }, [manifest?.labels]);
+    const prioritized = deduped.filter(isPriority);
+    const others = deduped.filter((l) => !isPriority(l));
+    // Cap DOM <Html> badges in First-Person mode to prevent browser layout/paint lag during mouse look
+    const cap = cameraMode === "first_person" ? 24 : 65;
+    return [...prioritized, ...others].slice(0, cap);
+  }, [manifest?.labels, cameraMode]);
 
   const hasGeoRef = hasGeographicReference(manifest);
 
@@ -857,7 +940,7 @@ export function Viewer3DShell({
             />
           )}
 
-          <CameraFlyHelper flyTo={flyTo} controlsRef={controlsRef} onDone={() => setFlyTo(null)} />
+          <CameraFlyHelper flyTo={flyTo} controlsRef={controlsRef} cameraXZRef={cameraXZRef} onDone={() => setFlyTo(null)} />
 
           <GizmoHelper alignment="bottom-left" margin={[56, 56]}>
             <GizmoViewport axisColors={["#ef4444", "#22c55e", "#3b82f6"]} labelColor="white" />
@@ -984,7 +1067,8 @@ export function Viewer3DShell({
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] text-white"
               >
                 <option value="">Select start building/POI...</option>
-                {routableFeatures.slice(0, 120).map((f) => (
+                <option value="__current_camera__">Current Camera Position</option>
+                {routableFeatures.map((f) => (
                   <option key={`s-${f.id}`} value={f.id}>
                     {f.name}
                   </option>
@@ -996,7 +1080,7 @@ export function Viewer3DShell({
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] text-white"
               >
                 <option value="">Select destination...</option>
-                {routableFeatures.slice(0, 120).map((f) => (
+                {routableFeatures.map((f) => (
                   <option key={`e-${f.id}`} value={f.id}>
                     {f.name}
                   </option>

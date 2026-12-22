@@ -1,3 +1,6 @@
+/**
+ * Phase 5 Advanced 3D Reconstruction form for uploading LiDAR point clouds (LAS/LAZ/PLY) or photogrammetry image sets.
+ */
 import { useEffect, useState } from "react";
 import { Box, Camera, CheckCircle2, Cloud, Cpu, FileUp, Loader2, AlertTriangle } from "lucide-react";
 import { apiClient } from "../api/client";
@@ -152,11 +155,11 @@ export function ReconstructionForm({ onOpenViewer }: Props) {
           <FileUp className="h-6 w-6 text-cyan-400" />
           <span className="mt-2 text-sm font-medium text-white">
             {mode === "lidar"
-              ? "Upload Point Cloud (.las, .laz, .ply)"
-              : "Upload Overlapping Photos (.jpg, .png)"}
+              ? "Optional Point Cloud (.las, .laz, .ply)"
+              : "Optional Overlapping Photos (.jpg, .png)"}
           </span>
           <span className="mt-1 text-xs text-slate-400">
-            Stored directly in RustFS private bucket
+            Upload either this OR a Reference Geometry (.glb/.obj/.ply)
           </span>
           <input
             type="file"
@@ -173,7 +176,7 @@ export function ReconstructionForm({ onOpenViewer }: Props) {
             Optional Reference Geometry (.ply, .obj, .glb)
           </span>
           <span className="mt-1 text-xs text-slate-400">
-            Used for ground-truth Chamfer/RMSE comparison
+            Can run standalone or compare ground-truth Chamfer/RMSE
           </span>
           <input
             type="file"

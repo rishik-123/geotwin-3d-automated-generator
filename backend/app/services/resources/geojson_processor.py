@@ -268,7 +268,12 @@ def process_geojson_bytes(data: bytes, filename: str) -> GeoJSONProcessingResult
                 # Landuse / campus / boundary polygon: keep name as POI label if named, never extrude as building
                 if props.get("name"):
                     c = geom.centroid
-                    poi_cat = props.get("amenity") or props.get("landuse") or "campus"
+                    poi_cat = (
+                        props.get("amenity")
+                        or props.get("leisure")
+                        or props.get("landuse")
+                        or "campus"
+                    )
                     result.pois.append(
                         {
                             "type": "Feature",

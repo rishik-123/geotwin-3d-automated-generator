@@ -294,43 +294,55 @@ def test_real_photogrammetry_colmap_to_glb_on_rustfs() -> None:
     get_settings.cache_clear()
     settings = get_settings()
 
-    # Build a rich SIFT-textured 3D scene (two textured planes at different depths) and project 8 camera views
+    # Build two rich SIFT-textured 3D planar facades at different depths/angles and warp continuously
     rng = np.random.default_rng(7)
-    tex = rng.integers(0, 255, (480, 640, 3), dtype=np.uint8)
-    # Add multi-scale high-contrast geometric features so SIFT finds stable keypoints
-    for _ in range(180):
-        cx, cy = int(rng.integers(20, 620)), int(rng.integers(20, 460))
-        r = int(rng.integers(6, 26))
-        col = tuple(int(c) for c in rng.integers(0, 255, 3))
-        cv2.circle(tex, (cx, cy), r, col, -1)
-        cv2.rectangle(tex, (cx - r, cy - r), (cx + r, cy + r), (255 - col[0], 255 - col[1], 255 - col[2]), 2)
+    textures = []
+    for _ in range(2):
+        tex = rng.integers(30, 225, (480, 640, 3), dtype=np.uint8)
+        for _ in range(160):
+            cx, cy = int(rng.integers(25, 615)), int(rng.integers(25, 455))
+            r = int(rng.integers(8, 28))
+            col = tuple(int(c) for c in rng.integers(0, 255, 3))
+            cv2.circle(tex, (cx, cy), r, col, -1)
+            cv2.rectangle(tex, (cx - r, cy - r), (cx + r, cy + r), (255 - col[0], 255 - col[1], 255 - col[2]), 2)
+        textures.append(tex)
 
-    # Sample 3D points on a curved textured surface and project into 8 orbiting cameras
-    K = np.array([[520.0, 0.0, 320.0], [0.0, 520.0, 240.0], [0.0, 0.0, 1.0]], dtype=np.float64)
-    ys, xs = np.mgrid[60:420:3, 80:560:3]
-    u = xs.ravel().astype(np.float64)
-    v = ys.ravel().astype(np.float64)
-    colors_bgr = tex[ys.ravel(), xs.ravel()]
-    X = (u - 320.0) / 140.0
-    Y = (v - 240.0) / 140.0
-    Z = 3.5 + 0.4 * np.sin(X * 1.5) + 0.3 * np.cos(Y * 1.5)
-    pts3d = np.column_stack((X, Y, Z))
+    # Define two 3D quads in world space (front facade at Z=4.0, angled wing at Z=3.3..4.0)
+    quads_3d = [
+        np.array([[-1.4, -1.0, 4.0], [0.4, -1.0, 4.0], [0.4, 1.0, 4.0], [-1.4, 1.0, 4.0]], dtype=np.float64),
+        np.array([[0.3, -0.9, 3.9], [1.4, -0.9, 3.2], [1.4, 0.9, 3.2], [0.3, 0.9, 3.9]], dtype=np.float64),
+    ]
+    src_corners = np.array([[0.0, 0.0], [639.0, 0.0], [639.0, 479.0], [0.0, 479.0]], dtype=np.float32)
+
+    K = np.array([[680.0, 0.0, 320.0], [0.0, 680.0, 240.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    target = np.array([0.0, 0.0, 3.7], dtype=np.float64)
 
     image_files: list[tuple[str, bytes]] = []
     for i in range(8):
-        angle = -0.35 + i * 0.10
-        R, _ = cv2.Rodrigues(np.array([0.04 * np.sin(i), angle, 0.02 * np.cos(i)]))
-        t = np.array([[-0.55 + i * 0.16], [0.08 * np.sin(i)], [0.15 * np.cos(i)]])
-        proj, _ = cv2.projectPoints(pts3d, R, t, K, None)
-        proj = proj.reshape(-1, 2)
+        # Orbit camera smoothly around the 3D target with baseline parallax
+        yaw = -0.28 + i * 0.08
+        pitch = 0.05 * np.sin(i * 0.7)
+        cam_pos = target + np.array([3.6 * np.sin(yaw), 0.25 * np.sin(i), -3.6 * np.cos(yaw)])
+        forward = target - cam_pos
+        forward /= np.linalg.norm(forward)
+        up_approx = np.array([0.0, 1.0 + pitch * 0.2, 0.0])
+        right = np.cross(up_approx, forward)
+        right /= np.linalg.norm(right)
+        up = np.cross(forward, right)
+        R = np.vstack([right, up, forward])
+        t = (-R @ cam_pos).reshape(3, 1)
+
         canvas = np.full((480, 640, 3), 24, dtype=np.uint8)
-        px = np.round(proj[:, 0]).astype(int)
-        py = np.round(proj[:, 1]).astype(int)
-        mask = (px >= 1) & (px < 639) & (py >= 1) & (py < 479)
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                canvas[py[mask] + dy, px[mask] + dx] = colors_bgr[mask]
-        ok, buf = cv2.imencode(".jpg", canvas, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
+        for tex, quad in zip(textures, quads_3d):
+            proj, _ = cv2.projectPoints(quad, R, t, K, None)
+            dst_corners = proj.reshape(4, 2).astype(np.float32)
+            H = cv2.getPerspectiveTransform(src_corners, dst_corners)
+            warped = cv2.warpPerspective(tex, H, (640, 480), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0))
+            mask_poly = np.zeros((480, 640), dtype=np.uint8)
+            cv2.fillConvexPoly(mask_poly, np.round(dst_corners).astype(np.int32), 255)
+            canvas[mask_poly > 0] = warped[mask_poly > 0]
+
+        ok, buf = cv2.imencode(".jpg", canvas, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
         assert ok
         image_files.append((f"view_{i:02d}.jpg", buf.tobytes()))
 
@@ -353,7 +365,7 @@ def test_real_photogrammetry_colmap_to_glb_on_rustfs() -> None:
     run_res = client.post(
         f"/api/v1/reconstruction/sessions/{sid}/run",
         json={"surface_method": "poisson", "poisson_depth": 6, "matcher_type": "exhaustive"},
-    )
+    ) 
     assert run_res.status_code == 202
 
     st = client.get(f"/api/v1/reconstruction/sessions/{sid}").json()

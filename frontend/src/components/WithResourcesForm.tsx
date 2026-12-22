@@ -1,3 +1,6 @@
+/**
+ * Mode A (With Resources) workflow: drag-and-drop GeoJSON/PDF/image upload, georeferencing, conflict review, and 3D generation.
+ */
 import { useState, type ChangeEvent, type DragEvent } from "react";
 import {
   AlertTriangle,

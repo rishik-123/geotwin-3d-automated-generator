@@ -1,3 +1,6 @@
+/**
+ * Builds an undirected weighted road/path graph from UnifiedGeographicDataset and runs A* shortest-path routing.
+ */
 import type { GenerationManifest, UnifiedGeographicDataset } from "../types/api";
 import { lonLatToLocalXZ } from "./geoCoords";
 
@@ -66,17 +69,22 @@ export function buildRoadGraph(
   };
 
   const addLine = (coords: number[][]) => {
+    if (nodes.size >= 25000) return;
     const ptsXZ: [number, number][] = [];
     for (const c of coords) {
       if (c.length < 2) continue;
       const xz = lonLatToLocalXZ(c[0], c[1], manifest);
-      if (xz) ptsXZ.push(xz);
+      if (xz && Number.isFinite(xz[0]) && Number.isFinite(xz[1])) {
+        ptsXZ.push(xz);
+      }
     }
     for (let i = 0; i < ptsXZ.length - 1; i++) {
+      if (nodes.size >= 25000) break;
       const [x0, z0] = ptsXZ[i];
       const [x1, z1] = ptsXZ[i + 1];
       const segLen = Math.hypot(x1 - x0, z1 - z0);
-      const steps = Math.max(1, Math.ceil(segLen / 3.5));
+      if (!Number.isFinite(segLen) || segLen > 10000) continue;
+      const steps = Math.min(60, Math.max(1, Math.ceil(segLen / 5.0)));
       let prevNode = getOrCreateNode(x0, z0);
       for (let s = 1; s <= steps; s++) {
         const t = s / steps;
@@ -155,26 +163,54 @@ export function findShortestRoute(
   }
 
   // A* open set, g-score (actual cost from start), and f-score (g + Euclidean heuristic)
-  const openSet = new Set<string>([startNode.id]);
+  // Binary min-heap for O((V + E) log V) A* without freezing on large Mode A graphs
+  const heap: { id: string; f: number }[] = [
+    { id: startNode.id, f: heuristicMeters(startNode.xz, endNode.xz) },
+  ];
+  const pushHeap = (item: { id: string; f: number }) => {
+    heap.push(item);
+    let idx = heap.length - 1;
+    while (idx > 0) {
+      const p = (idx - 1) >> 1;
+      if (heap[p].f <= heap[idx].f) break;
+      [heap[p], heap[idx]] = [heap[idx], heap[p]];
+      idx = p;
+    }
+  };
+  const popHeap = (): { id: string; f: number } | undefined => {
+    if (heap.length === 0) return undefined;
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length > 0) {
+      heap[0] = last;
+      let idx = 0;
+      const n = heap.length;
+      while (true) {
+        let smallest = idx;
+        const l = 2 * idx + 1;
+        const r = 2 * idx + 2;
+        if (l < n && heap[l].f < heap[smallest].f) smallest = l;
+        if (r < n && heap[r].f < heap[smallest].f) smallest = r;
+        if (smallest === idx) break;
+        [heap[idx], heap[smallest]] = [heap[smallest], heap[idx]];
+        idx = smallest;
+      }
+    }
+    return top;
+  };
+
   const closedSet = new Set<string>();
   const cameFrom = new Map<string, string>();
   const gScore = new Map<string, number>([[startNode.id, 0]]);
-  const fScore = new Map<string, number>([
-    [startNode.id, heuristicMeters(startNode.xz, endNode.xz)],
-  ]);
+  let expansions = 0;
 
-  while (openSet.size > 0) {
-    let currId: string | null = null;
-    let bestF = Infinity;
-    for (const id of openSet) {
-      const f = fScore.get(id) ?? Infinity;
-      if (f < bestF) {
-        bestF = f;
-        currId = id;
-      }
-    }
+  while (heap.length > 0 && expansions < 120000) {
+    const top = popHeap();
+    if (!top) break;
+    const currId = top.id;
+    if (closedSet.has(currId)) continue;
+    expansions += 1;
 
-    if (!currId) break;
     if (currId === endNode.id) {
       const pathIds: string[] = [];
       let cur: string | undefined = endNode.id;
@@ -184,11 +220,17 @@ export function findShortestRoute(
         cur = cameFrom.get(cur);
       }
       pathIds.reverse();
-      const pathXZ = pathIds.map((id) => graph.nodes.get(id)!.xz);
+      let pathXZ = pathIds
+        .map((id) => graph.nodes.get(id)?.xz)
+        .filter((xz): xz is [number, number] => Boolean(xz && Number.isFinite(xz[0]) && Number.isFinite(xz[1])));
+      if (pathXZ.length > 400) {
+        const stride = Math.ceil(pathXZ.length / 400);
+        pathXZ = pathXZ.filter((_, i) => i === 0 || i === pathXZ.length - 1 || i % stride === 0);
+      }
       const totalDist = gScore.get(endNode.id) ?? 0;
 
       return {
-        found: true,
+        found: pathXZ.length >= 2,
         pathXZ,
         distanceMeters: Math.round(totalDist * 10) / 10,
         nodeCount: pathXZ.length,
@@ -196,7 +238,6 @@ export function findShortestRoute(
       };
     }
 
-    openSet.delete(currId);
     closedSet.add(currId);
 
     const currNode = graph.nodes.get(currId);
@@ -211,8 +252,7 @@ export function findShortestRoute(
         if (!neighborNode) continue;
         cameFrom.set(edge.to, currId);
         gScore.set(edge.to, tentativeG);
-        fScore.set(edge.to, tentativeG + heuristicMeters(neighborNode.xz, endNode.xz));
-        openSet.add(edge.to);
+        pushHeap({ id: edge.to, f: tentativeG + heuristicMeters(neighborNode.xz, endNode.xz) });
       }
     }
   }

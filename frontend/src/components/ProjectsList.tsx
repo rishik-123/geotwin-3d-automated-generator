@@ -1,3 +1,6 @@
+/**
+ * Persistent project and job history panel with search, mode/status filters, storage KPIs, and 3D viewer launch.
+ */
 import { useMemo, useState } from "react";
 import { Box, FolderKanban, HardDrive, Search } from "lucide-react";
 import type { DashboardOverview, JobResponse } from "../types/api";

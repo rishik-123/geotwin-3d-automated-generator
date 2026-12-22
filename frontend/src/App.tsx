@@ -1,3 +1,7 @@
+/**
+ * Root GeoTwin 3D Admin Dashboard application component.
+ * Manages navigation between generation modes, project history, 2D map preview, quality reports, and the 3D viewer.
+ */
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,

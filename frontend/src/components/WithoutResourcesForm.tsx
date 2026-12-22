@@ -1,3 +1,6 @@
+/**
+ * Mode B (Without Resources) workflow: Nominatim location search, AOI boundary confirmation, and automated acquisition.
+ */
 import { useState, type FormEvent } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, MapPin, Search } from "lucide-react";
 import { apiClient } from "../api/client";
