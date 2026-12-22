@@ -41,10 +41,13 @@ import { SceneOverlays } from "./viewer/SceneOverlays";
 interface Props {
   modelUrl?: string | null;
   projectName?: string | null;
+  jobId?: string | null;
   manifest?: GenerationManifest | null;
   dataset?: UnifiedGeographicDataset | null;
   reconstructionReport?: ReconstructionQualityReport | null;
   jobStatus?: string | null;
+  initialCameraMode?: "orbit" | "first_person";
+  fullPage?: boolean;
 }
 
 export interface LayerVisibility {
@@ -160,10 +163,13 @@ function CameraFlyHelper({
 export function Viewer3DShell({
   modelUrl,
   projectName,
+  jobId,
   manifest,
   dataset,
   reconstructionReport,
   jobStatus,
+  initialCameraMode = "orbit",
+  fullPage = false,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
@@ -176,10 +182,11 @@ export function Viewer3DShell({
   const [defaultTarget, setDefaultTarget] = useState<[number, number, number]>([0, 0, 0]);
   const [maxDist, setMaxDist] = useState<number>(4000);
   const [boundsXZ, setBoundsXZ] = useState<[number, number, number, number]>([-500, -500, 500, 500]);
+  const [groundBaseY, setGroundBaseY] = useState<number>(0);
 
-  const [cameraMode, setCameraMode] = useState<"orbit" | "first_person">("orbit");
+  const [cameraMode, setCameraMode] = useState<"orbit" | "first_person">(initialCameraMode);
   const [orbitSensitivity, setOrbitSensitivity] = useState<number>(0.55);
-  const [walkSpeed, setWalkSpeed] = useState<number>(12);
+  const [walkSpeed, setWalkSpeed] = useState<number>(25);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [flyTo, setFlyTo] = useState<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
 
@@ -212,6 +219,20 @@ export function Viewer3DShell({
 
   const roadGraph = useMemo(() => buildRoadGraph(dataset, manifest), [dataset, manifest]);
 
+  // Nearest road node to scene center so First-Person spawns right on a street
+  const roadSpawnXZ = useMemo<[number, number] | undefined>(() => {
+    let best: [number, number] | undefined;
+    let bestD = Infinity;
+    for (const n of roadGraph.nodes.values()) {
+      const d = n.xz[0] * n.xz[0] + n.xz[1] * n.xz[1];
+      if (d < bestD) {
+        bestD = d;
+        best = n.xz;
+      }
+    }
+    return best;
+  }, [roadGraph]);
+
   const routableFeatures = useMemo(
     () => featureIndex.filter((f) => f.layer === "building" || f.layer === "poi" || f.layer === "park"),
     [featureIndex]
@@ -226,7 +247,7 @@ export function Viewer3DShell({
     setSelectedFeature(null);
     setRouteResult(null);
     setLoadError(null);
-    setCameraMode("orbit");
+    setCameraMode(initialCameraMode);
 
     setSceneObj((prev) => {
       disposeObject3D(prev);
@@ -253,13 +274,26 @@ export function Viewer3DShell({
         setSceneObj(gltf.scene);
 
         const bBox = new THREE.Box3();
+        const gBox = new THREE.Box3();
         gltf.scene.traverse((obj) => {
-          if ((obj as THREE.Mesh).isMesh && (obj.name || "").startsWith("building_")) {
-            bBox.expandByObject(obj);
+          if (!(obj as THREE.Mesh).isMesh) return;
+          const n = obj.name || "";
+          if (n.startsWith("building_")) bBox.expandByObject(obj);
+          if (n.startsWith("terrain") || n.startsWith("road_") || n.startsWith("path_")) {
+            gBox.expandByObject(obj);
           }
         });
         const fullBox = new THREE.Box3().setFromObject(gltf.scene);
         const targetBox = !bBox.isEmpty() ? bBox : fullBox;
+
+        // Determine actual ground base Y so First-Person & blue route sit flush on the model
+        if (!gBox.isEmpty()) {
+          setGroundBaseY(gBox.min.y);
+        } else if (!bBox.isEmpty()) {
+          setGroundBaseY(bBox.min.y);
+        } else if (!fullBox.isEmpty()) {
+          setGroundBaseY(fullBox.min.y);
+        }
 
         if (!fullBox.isEmpty()) {
           setBoundsXZ([
@@ -482,7 +516,19 @@ export function Viewer3DShell({
             <button
               type="button"
               disabled={!sceneObj}
-              onClick={() => setCameraMode("first_person")}
+              onClick={() => {
+                if (!fullPage && modelUrl) {
+                  const params = new URLSearchParams({
+                    view: "fp",
+                    modelUrl,
+                    projectName: projectName || "GeoTwin 3D Explorer",
+                  });
+                  if (jobId) params.set("jobId", jobId);
+                  const win = window.open(`${window.location.origin}/?${params.toString()}`, "_blank");
+                  if (win) return;
+                }
+                setCameraMode("first_person");
+              }}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-40 ${
                 cameraMode === "first_person"
                   ? "bg-emerald-600 text-white"
@@ -668,9 +714,9 @@ export function Viewer3DShell({
               <span>Walk Speed ({walkSpeed} m/s)</span>
               <input
                 type="range"
-                min={3}
-                max={35}
-                step={1}
+                min={10}
+                max={80}
+                step={2}
                 value={walkSpeed}
                 onChange={(e) => setWalkSpeed(Number(e.target.value))}
               />
@@ -680,7 +726,11 @@ export function Viewer3DShell({
       )}
 
       {/* Main 3D Canvas */}
-      <div className={`relative w-full overflow-hidden rounded-xl border border-slate-800 bg-sky-200 ${isFullscreen ? "h-[85vh]" : "h-[560px]"}`}>
+      <div
+        className={`relative w-full overflow-hidden rounded-xl border border-slate-800 bg-sky-200 ${
+          fullPage ? "h-[calc(100vh-88px)]" : isFullscreen ? "h-[85vh]" : "h-[560px]"
+        }`}
+      >
         <Canvas
           dpr={[1, 1.5]}
           gl={{ antialias: true, powerPreference: "high-performance" }}
@@ -693,7 +743,7 @@ export function Viewer3DShell({
           <hemisphereLight args={["#e0f2fe", "#78716c", 0.6]} />
           <directionalLight position={[220, 320, 180]} intensity={1.15} />
 
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.35, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundBaseY - 0.35, 0]}>
             <planeGeometry args={[20000, 20000]} />
             <meshStandardMaterial color="#877862" roughness={0.98} />
           </mesh>
@@ -711,6 +761,7 @@ export function Viewer3DShell({
             selectedFeature={selectedFeature}
             highlightEnabled={highlightEnabled}
             routeResult={routeResult}
+            routeBaseY={groundBaseY}
             gpsXZ={gpsAlignedXZ}
           />
 
@@ -749,6 +800,8 @@ export function Viewer3DShell({
               sceneObj={sceneObj}
               features={featureIndex}
               boundsXZ={boundsXZ}
+              fallbackGroundY={groundBaseY}
+              spawnXZ={roadSpawnXZ}
               onExit={() => setCameraMode("orbit")}
             />
           )}

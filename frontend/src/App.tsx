@@ -30,6 +30,15 @@ type Tab = "create" | "projects" | "status" | "map2d" | "quality" | "viewer";
 type CreateMode = "with_resources" | "without_resources" | "reconstruction";
 
 export default function App() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const isStandaloneFp = urlParams.get("view") === "fp";
+  const fpJobId = urlParams.get("jobId");
+  const fpModelUrl = urlParams.get("modelUrl");
+  const fpProjectName = urlParams.get("projectName");
+
+  const [fpJob, setFpJob] = useState<JobResponse | null>(null);
+  const [fpDataset, setFpDataset] = useState<UnifiedGeographicDataset | null>(null);
+
   const [activeTab, setActiveTab] = useState<Tab>("create");
   const [createMode, setCreateMode] = useState<CreateMode>("with_resources");
   const [reconViewerModel, setReconViewerModel] = useState<{ url: string; name: string } | null>(null);
@@ -65,6 +74,19 @@ export default function App() {
     refreshJobs();
   }, [refreshJobs]);
 
+  // Standalone First-Person tab loader (?view=fp&jobId=...&modelUrl=...)
+  useEffect(() => {
+    if (!isStandaloneFp || !fpJobId) return;
+    apiClient
+      .getJob(fpJobId)
+      .then((job) => {
+        setFpJob(job);
+        const dsJobId = job.generation_manifest?.dataset_job_id ?? job.id;
+        return apiClient.getJobDataset(dsJobId).then(setFpDataset).catch(() => {});
+      })
+      .catch(() => {});
+  }, [isStandaloneFp, fpJobId]);
+
   useEffect(() => {
     if (!selectedJob || (selectedJob.status !== "queued" && selectedJob.status !== "running")) {
       return;
@@ -77,7 +99,24 @@ export default function App() {
         // ignore transient poll errors
       }
     }, 300);
-    return () => clearInterval(timer);
+    if (isStandaloneFp) {
+    return (
+      <div className="min-h-screen bg-slate-950 p-2 text-slate-100">
+        <Viewer3DShell
+          modelUrl={fpJob?.model_url ?? fpModelUrl}
+          projectName={fpJob?.project_name ?? fpProjectName}
+          jobId={fpJobId}
+          manifest={fpJob?.generation_manifest ?? null}
+          dataset={fpDataset}
+          jobStatus={fpJob?.status ?? "completed"}
+          initialCameraMode="first_person"
+          fullPage
+        />
+      </div>
+    );
+  }
+
+  return () => clearInterval(timer);
   }, [selectedJob]);
 
   useEffect(() => {
@@ -145,6 +184,23 @@ export default function App() {
     { id: "viewer", label: "3D Viewer Shell", icon: Box },
   ];
 
+  if (isStandaloneFp) {
+    return (
+      <div className="min-h-screen bg-slate-950 p-2 text-slate-100">
+        <Viewer3DShell
+          modelUrl={fpJob?.model_url ?? fpModelUrl}
+          projectName={fpJob?.project_name ?? fpProjectName}
+          jobId={fpJobId}
+          manifest={fpJob?.generation_manifest ?? null}
+          dataset={fpDataset}
+          jobStatus={fpJob?.status ?? "completed"}
+          initialCameraMode="first_person"
+          fullPage
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col lg:flex-row">
       <aside className="w-full lg:w-64 border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900/50 p-5 flex flex-col justify-between">
@@ -163,7 +219,24 @@ export default function App() {
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
-              return (
+              if (isStandaloneFp) {
+    return (
+      <div className="min-h-screen bg-slate-950 p-2 text-slate-100">
+        <Viewer3DShell
+          modelUrl={fpJob?.model_url ?? fpModelUrl}
+          projectName={fpJob?.project_name ?? fpProjectName}
+          jobId={fpJobId}
+          manifest={fpJob?.generation_manifest ?? null}
+          dataset={fpDataset}
+          jobStatus={fpJob?.status ?? "completed"}
+          initialCameraMode="first_person"
+          fullPage
+        />
+      </div>
+    );
+  }
+
+  return (
                 <button
                   key={item.id}
                   type="button"
@@ -390,6 +463,7 @@ export default function App() {
             <Viewer3DShell
               modelUrl={reconViewerModel?.url ?? selectedJob?.model_url}
               projectName={reconViewerModel?.name ?? selectedJob?.project_name}
+              jobId={reconViewerModel ? null : selectedJob?.id}
               manifest={reconViewerModel ? null : selectedJob?.generation_manifest}
               dataset={reconViewerModel ? null : dataset}
               jobStatus={reconViewerModel ? "completed" : selectedJob?.status}
