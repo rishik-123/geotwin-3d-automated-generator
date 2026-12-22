@@ -364,7 +364,7 @@ def test_real_photogrammetry_colmap_to_glb_on_rustfs() -> None:
     run_res = client.post(
         f"/api/v1/reconstruction/sessions/{sid}/run",
         json={"surface_method": "poisson", "poisson_depth": 6, "matcher_type": "exhaustive"},
-    )
+    ) 
     assert run_res.status_code == 202
 
     st = client.get(f"/api/v1/reconstruction/sessions/{sid}").json()
