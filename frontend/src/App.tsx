@@ -20,6 +20,7 @@ import { WithResourcesForm } from "./components/WithResourcesForm";
 import { WithoutResourcesForm } from "./components/WithoutResourcesForm";
 import { ReconstructionForm } from "./components/ReconstructionForm";
 import type {
+  DashboardOverview,
   HealthResponse,
   JobCreateRequest,
   JobResponse,
@@ -45,6 +46,7 @@ export default function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState(false);
   const [jobs, setJobs] = useState<JobResponse[]>([]);
+  const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -55,8 +57,12 @@ export default function App() {
 
   const refreshJobs = useCallback(async () => {
     try {
-      const list = await apiClient.listJobs();
+      const [list, ov] = await Promise.all([
+        apiClient.listJobs(),
+        apiClient.getOverview().catch(() => null),
+      ]);
       setJobs(list);
+      if (ov) setOverview(ov);
     } catch {
       // Backend may be offline during isolated frontend preview
     }
@@ -334,13 +340,19 @@ export default function App() {
 
         {activeTab === "projects" && (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold text-white">Previous Projects</h2>
+            <h2 className="text-xl font-bold text-white">Previous Projects & Overview</h2>
             <ProjectsList
               jobs={jobs}
               selectedJobId={selectedJob?.id ?? null}
+              overview={overview}
               onSelectJob={(id) => {
                 setSelectedJobId(id);
                 setActiveTab("status");
+              }}
+              onOpenViewer={(id) => {
+                setReconViewerModel(null);
+                setSelectedJobId(id);
+                setActiveTab("viewer");
               }}
             />
           </div>
@@ -436,7 +448,7 @@ export default function App() {
         {activeTab === "quality" && (
           <div className="space-y-4">
             <h2 className="text-xl font-bold text-white">Quality Reports</h2>
-            <QualityReportPanel report={selectedJob?.quality_report} />
+            <QualityReportPanel report={selectedJob?.quality_report} jobId={selectedJob?.id} />
           </div>
         )}
 

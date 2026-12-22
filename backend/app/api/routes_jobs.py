@@ -1,9 +1,10 @@
 """Generation job endpoints."""
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
+from typing import Optional
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Response, status
 
 from app.core.config import Settings, get_settings
-from app.schemas.job import JobCreateRequest, JobResponse
+from app.schemas.job import JobCreateRequest, JobResponse, ProcessingLogEntry
 from app.services.generation.gltf_exporter import GenerationManifest
 from app.services.job_store import job_store
 from app.services.storage_service import StorageService
@@ -56,12 +57,19 @@ def get_job_dataset(job_id: str) -> UnifiedGeographicDataset:
 
 @router.post("/{job_id}/retry", response_model=JobResponse, status_code=status.HTTP_202_ACCEPTED, summary="Retry a failed job")
 def retry_generation_job(job_id: str, background_tasks: BackgroundTasks) -> JobResponse:
-    result = job_store.prepare_retry(job_id)
+    try:
+        result = job_store.prepare_retry(job_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     if not result:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Generation job not found")
-    updated_job, orig_payload = result
-    background_tasks.add_task(execute_generation_job, job_store, updated_job.id, orig_payload)
+    updated_job, orig_payload, ds_job_id = result
+    if ds_job_id:
+        background_tasks.add_task(execute_3d_generation_job, job_store, updated_job.id, ds_job_id)
+    elif orig_payload:
+        background_tasks.add_task(execute_generation_job, job_store, updated_job.id, orig_payload)
     return updated_job
+
 
 @router.post(
     "/{dataset_job_id}/generate-3d",
