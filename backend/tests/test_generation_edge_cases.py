@@ -9,7 +9,7 @@ from app.services.generation.material_service import _make_facade_image
 
 
 def test_coordinate_service_rejects_malformed_bbox_length() -> None:
-    with pytest.raises(ValueError, match="4"):
+    with pytest.raises(ValueError, match="aoi_bbox must contain"):
         CoordinateService([72.83, 18.93, 72.84])
 
 
