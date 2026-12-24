@@ -665,6 +665,7 @@ export function Viewer3DShell({
           <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
+            aria-label="Search 3D scene features"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={`Search ${featureIndex.length} indexed features...`}
@@ -1065,6 +1066,7 @@ export function Viewer3DShell({
             </div>
             <div className="mt-2.5 space-y-2">
               <select
+                aria-label="Route start location"
                 value={startFeatureId}
                 onChange={(e) => setStartFeatureId(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-800 focus:border-teal-600 focus:outline-none"
@@ -1078,6 +1080,7 @@ export function Viewer3DShell({
                 ))}
               </select>
               <select
+                aria-label="Route destination"
                 value={endFeatureId}
                 onChange={(e) => setEndFeatureId(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-800 focus:border-teal-600 focus:outline-none"
