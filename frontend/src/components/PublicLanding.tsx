@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Box, Building2, Compass, Layers, Lock, MapPin, Scan } from "lucide-react";
 import { apiClient } from "../api/client";
 import type { JobResponse } from "../types/api";
+import { formatShortDate } from "../utils/formatters";
 
 interface PublicLandingProps {
   onOpenAdmin: () => void;
@@ -189,7 +190,7 @@ export function PublicLanding({ onOpenAdmin, onPreviewProject }: PublicLandingPr
                       3D Ready
                     </span>
                     <span className="text-xs text-slate-400">
-                      {new Date(p.created_at).toLocaleDateString()}
+                      {formatShortDate(p.created_at)}
                     </span>
                   </div>
                   <h3 className="mt-3 text-sm font-semibold text-slate-900 truncate">{p.project_name}</h3>
