@@ -78,3 +78,14 @@ def test_verify_token_rejects_expired_token(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr("app.services.auth_service.time.time", lambda: future)
     with pytest.raises(AuthError, match="expired"):
         verify_token(token)
+
+
+def test_login_trims_username_whitespace() -> None:
+    settings = get_settings()
+    client = TestClient(app)
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"username": f"  {settings.admin_username}  ", "password": settings.admin_password},
+    )
+    assert res.status_code == 200
+    assert res.json()["user"]["username"] == settings.admin_username
