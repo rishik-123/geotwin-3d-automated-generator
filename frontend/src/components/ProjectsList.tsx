@@ -80,6 +80,7 @@ export function ProjectsList({ jobs, selectedJobId, overview, onSelectJob, onOpe
           <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
+            aria-label="Search projects"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search projects by name or job ID..."
@@ -87,6 +88,7 @@ export function ProjectsList({ jobs, selectedJobId, overview, onSelectJob, onOpe
           />
         </div>
         <select
+          aria-label="Filter by mode"
           value={modeFilter}
           onChange={(e) => setModeFilter(e.target.value)}
           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-teal-600 focus:outline-none"
@@ -96,6 +98,7 @@ export function ProjectsList({ jobs, selectedJobId, overview, onSelectJob, onOpe
           <option value="with_resources">Uploaded Files</option>
         </select>
         <select
+          aria-label="Filter by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-teal-600 focus:outline-none"
@@ -116,6 +119,21 @@ export function ProjectsList({ jobs, selectedJobId, overview, onSelectJob, onOpe
             jobs.length === 0
               ? "Create your first 3D digital twin from Location Search or Uploaded Files."
               : "Try clearing your search query or adjusting the mode/status filters."
+          }
+          action={
+            jobs.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setModeFilter("all");
+                  setStatusFilter("all");
+                }}
+                className="studio-btn-secondary text-xs"
+              >
+                Clear filters
+              </button>
+            ) : undefined
           }
         />
       ) : (
