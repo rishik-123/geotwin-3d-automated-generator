@@ -4,17 +4,19 @@
 import { useMemo, useState } from "react";
 import { Activity, AlertCircle, CheckCircle2, Clock, Loader2, RotateCcw } from "lucide-react";
 import type { JobResponse } from "../types/api";
+import { Badge } from "./ui/Badge";
+import { EmptyState } from "./ui/EmptyState";
 
 interface Props {
   job: JobResponse | null;
   onRetry?: (jobId: string) => Promise<void>;
 }
 
-const STATUS_BADGES: Record<JobResponse["status"], string> = {
-  queued: "bg-slate-800 text-slate-300 border-slate-700",
-  running: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
-  completed: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  failed: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+const STATUS_TONE: Record<JobResponse["status"], "neutral" | "blue" | "teal" | "red"> = {
+  queued: "neutral",
+  running: "blue",
+  completed: "teal",
+  failed: "red",
 };
 
 export function JobStatusPanel({ job, onRetry }: Props) {
@@ -35,43 +37,43 @@ export function JobStatusPanel({ job, onRetry }: Props) {
 
   if (!job) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-sm text-slate-400">
-        No generation job selected. Submit a job from Mode A or Mode B to monitor real-time status and processing logs.
-      </div>
+      <EmptyState
+        icon={<Activity className="h-5 w-5" />}
+        title="No job selected"
+        description="Start a build from New Twin or pick an existing project to inspect live stages and logs."
+      />
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+      <div className="studio-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-semibold text-slate-100">{job.project_name}</h3>
-            <p className="text-xs text-slate-400">
-              Job ID: <code>{job.id}</code> • Mode: {job.mode.replace("_", " ")}
-              {typeof job.retry_count === "number" && job.retry_count > 0 && ` • Retries: ${job.retry_count}`}
+            <h3 className="text-base font-semibold text-slate-900">{job.project_name}</h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Job <code className="font-mono text-slate-700">{job.id}</code> · {job.mode.replace("_", " ")}
+              {typeof job.retry_count === "number" && job.retry_count > 0 && ` · Retries: ${job.retry_count}`}
             </p>
           </div>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${STATUS_BADGES[job.status]}`}
-          >
+          <Badge tone={STATUS_TONE[job.status]} className="px-2.5 py-1 uppercase text-[11px]">
             {job.status === "queued" && <Clock className="h-3.5 w-3.5" />}
             {job.status === "running" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {job.status === "completed" && <CheckCircle2 className="h-3.5 w-3.5" />}
             {job.status === "failed" && <AlertCircle className="h-3.5 w-3.5" />}
-            {job.status.toUpperCase()}
-          </span>
+            {job.status}
+          </Badge>
         </div>
 
         <div className="mt-4">
-          <div className="mb-1.5 flex items-center justify-between text-xs text-slate-300">
+          <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-slate-600">
             <span>{job.current_stage}</span>
-            <span>{job.progress_percent}%</span>
+            <span className="font-mono">{job.progress_percent}%</span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
             <div
               className={`h-full transition-all duration-300 ${
-                job.status === "failed" ? "bg-rose-500" : "bg-cyan-500"
+                job.status === "failed" ? "bg-rose-600" : "bg-teal-600"
               }`}
               style={{ width: `${job.progress_percent}%` }}
             />
@@ -79,13 +81,13 @@ export function JobStatusPanel({ job, onRetry }: Props) {
         </div>
 
         {job.error_message && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
             <span>{job.error_message}</span>
             {job.status === "failed" && onRetry && (
               <button
                 type="button"
                 onClick={() => onRetry(job.id)}
-                className="inline-flex items-center gap-1 rounded bg-rose-600/80 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-rose-500"
+                className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-rose-700"
               >
                 <RotateCcw className="h-3 w-3" />
                 Retry Job
@@ -95,10 +97,10 @@ export function JobStatusPanel({ job, onRetry }: Props) {
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+      <div className="studio-card p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-            <Activity className="h-4 w-4 text-cyan-400" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <Activity className="h-4 w-4 text-teal-700" />
             <span>Processing Logs ({filteredLogs.length})</span>
           </div>
           <div className="flex items-center gap-2 text-xs">
@@ -107,12 +109,12 @@ export function JobStatusPanel({ job, onRetry }: Props) {
               value={stageFilter}
               onChange={(e) => setStageFilter(e.target.value)}
               placeholder="Filter stage or text..."
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white placeholder-slate-500"
+              className="studio-input w-44 py-1 text-xs"
             />
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 focus:border-teal-600 focus:outline-none"
             >
               <option value="all">All Levels</option>
               <option value="info">Info</option>
@@ -121,20 +123,20 @@ export function JobStatusPanel({ job, onRetry }: Props) {
             </select>
           </div>
         </div>
-        <div className="max-h-60 space-y-2 overflow-y-auto font-mono text-xs">
+        <div className="max-h-64 space-y-2 overflow-y-auto font-mono text-xs">
           {filteredLogs.map((entry, idx) => (
-            <div key={idx} className="rounded border border-slate-800/80 bg-slate-950/70 px-3 py-2">
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
-                <span>[{entry.stage}]</span>
+            <div key={idx} className="rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2">
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <span className="font-medium text-slate-600">[{entry.stage}]</span>
                 <span>{new Date(entry.timestamp).toLocaleTimeString()}</span>
               </div>
               <p
                 className={
                   entry.level === "error"
-                    ? "mt-0.5 text-rose-400"
+                    ? "mt-0.5 text-rose-700"
                     : entry.level === "warning"
-                    ? "mt-0.5 text-amber-300"
-                    : "mt-0.5 text-slate-200"
+                    ? "mt-0.5 text-amber-700"
+                    : "mt-0.5 text-slate-700"
                 }
               >
                 {entry.message}
