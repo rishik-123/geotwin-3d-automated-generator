@@ -37,6 +37,7 @@ import type {
   UnifiedGeographicDataset,
 } from "../types/api";
 import { hasGeographicReference, localXZToLonLat, lonLatToLocalXZ } from "../utils/geoCoords";
+import { formatBytes } from "../utils/formatters";
 import { buildRoadGraph, findShortestRoute, type RouteResult } from "../utils/roadGraph";
 import { buildFeatureIndex, findFeatureAtPoint, searchFeatures, type IndexedFeature } from "../utils/sceneIndex";
 import { FirstPersonController } from "./viewer/FirstPersonController";
@@ -1234,7 +1235,7 @@ export function Viewer3DShell({
           <div className="studio-card p-3">
             <span className="text-slate-500">GLB Size / Meshes</span>
             <p className="mt-1 text-sm font-semibold font-mono text-slate-900">
-              {(manifest.export_file_size_bytes / 1024).toFixed(1)} KB ({manifest.generated_mesh_count})
+              {formatBytes(manifest.export_file_size_bytes)} ({manifest.generated_mesh_count})
             </p>
           </div>
           <div className="studio-card p-3">
