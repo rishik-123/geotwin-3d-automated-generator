@@ -40,7 +40,6 @@ import type {
   HealthResponse,
   JobCreateRequest,
   JobResponse,
-  ProjectSummary,
   UnifiedGeographicDataset,
 } from "./types/api";
 
@@ -66,7 +65,7 @@ export default function App() {
     Boolean(isAdminPath(window.location.pathname) && getStoredAuthToken())
   );
 
-  const [publicPreviewProject, setPublicPreviewProject] = useState<ProjectSummary | null>(null);
+  const [publicPreviewProject, setPublicPreviewProject] = useState<JobResponse | null>(null);
 
   const [fpJob, setFpJob] = useState<JobResponse | null>(null);
   const [fpDataset, setFpDataset] = useState<UnifiedGeographicDataset | null>(null);
@@ -279,7 +278,7 @@ export default function App() {
                 Back to Gallery
               </button>
               <span className="text-sm font-semibold text-slate-900">
-                {publicPreviewProject.name}
+                {publicPreviewProject.project_name}
               </span>
             </div>
             <button
@@ -296,9 +295,10 @@ export default function App() {
           <main className="mx-auto max-w-6xl p-6">
             <Viewer3DShell
               modelUrl={publicPreviewProject.model_url}
-              projectName={publicPreviewProject.name}
-              jobId={publicPreviewProject.latest_job_id ?? null}
-              jobStatus="completed"
+              projectName={publicPreviewProject.project_name}
+              jobId={publicPreviewProject.id}
+              manifest={publicPreviewProject.generation_manifest ?? null}
+              jobStatus={publicPreviewProject.status}
             />
           </main>
         </div>
