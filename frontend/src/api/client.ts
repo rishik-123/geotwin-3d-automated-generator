@@ -60,8 +60,16 @@ export function resolveApiUrl(path: string): string {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getStoredAuthToken();
+  const authHeaders: Record<string, string> = token
+    ? { Authorization: `Bearer ${token}` }
+    : {};
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders,
+      ...(init?.headers || {}),
+    },
     ...init,
   });
   if (!res.ok) {
@@ -113,8 +121,10 @@ export const apiClient = {
   uploadSessionFiles: async (sessionId: string, files: File[]): Promise<ResourceRecord[]> => {
     const fd = new FormData();
     files.forEach((f) => fd.append("files", f));
+    const token = getStoredAuthToken();
     const res = await fetch(`${API_BASE}/api/v1/resources/sessions/${sessionId}/upload`, {
       method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       body: fd,
     });
     if (!res.ok) {
@@ -162,8 +172,10 @@ export const apiClient = {
     const fd = new FormData();
     fd.append("role", role);
     files.forEach((f) => fd.append("files", f));
+    const token = getStoredAuthToken();
     const res = await fetch(`${API_BASE}/api/v1/reconstruction/sessions/${sessionId}/upload`, {
       method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       body: fd,
     });
     if (!res.ok) {
