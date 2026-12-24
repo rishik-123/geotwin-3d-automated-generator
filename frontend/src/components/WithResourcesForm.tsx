@@ -19,6 +19,7 @@ import type {
   JobResponse,
   ResourceSessionResponse,
 } from "../types/api";
+import { formatBytes } from "../utils/formatters";
 import { Badge } from "./ui/Badge";
 import { FieldLabel } from "./ui/FieldLabel";
 
@@ -231,7 +232,7 @@ export function WithResourcesForm({ onJobStarted }: Props) {
                   )}
                   <span className="font-medium text-slate-900">{res.filename}</span>
                   <span className="text-slate-400">
-                    {res.resource_type.toUpperCase()} · {(res.size_bytes / 1024).toFixed(1)} KB
+                    {res.resource_type.toUpperCase()} · {formatBytes(res.size_bytes)}
                   </span>
                 </div>
 
