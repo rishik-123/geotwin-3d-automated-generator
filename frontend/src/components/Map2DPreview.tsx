@@ -50,10 +50,10 @@ export function Map2DPreview({ bbox, dataset, heightClass = "h-[360px]" }: Props
     const bounds = L.latLngBounds([minLat, minLon], [maxLat, maxLon]);
 
     L.rectangle(bounds, {
-      color: "#06b6d4",
+      color: "#0f766e",
       weight: 2,
       dashArray: "6 4",
-      fillColor: "#06b6d4",
+      fillColor: "#0f766e",
       fillOpacity: 0.06,
     }).addTo(group);
 
@@ -130,10 +130,10 @@ export function Map2DPreview({ bbox, dataset, heightClass = "h-[360px]" }: Props
     <div className="space-y-2">
       <div
         ref={containerRef}
-        className={`${heightClass} w-full rounded-xl border border-slate-800 bg-slate-900 z-0`}
+        className={`${heightClass} w-full rounded-xl border border-slate-200 bg-slate-100 z-0`}
       />
       {dataset && (
-        <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-600">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Verified Height Building
           </span>
