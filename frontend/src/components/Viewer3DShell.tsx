@@ -604,26 +604,28 @@ export function Viewer3DShell({
   const hasGeoRef = hasGeographicReference(manifest);
 
   return (
-    <div ref={containerRef} className="space-y-3 rounded-xl bg-slate-950/40 p-1">
+    <div ref={containerRef} className="space-y-3 rounded-xl bg-transparent">
       {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 font-medium text-slate-200">
-            <Box className="h-4 w-4 text-cyan-400" />
+      <div className="studio-card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+            <Box className="h-4 w-4 text-teal-700" />
             <span>{projectName ? `3D Scene — ${projectName}` : "3D Digital Twin Viewer"}</span>
             {jobStatus && (
-              <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] uppercase text-cyan-300">
+              <span className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-medium uppercase text-teal-800">
                 {jobStatus}
               </span>
             )}
           </div>
 
-          <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
             <button
               type="button"
               onClick={() => setCameraMode("orbit")}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                cameraMode === "orbit" ? "bg-cyan-600 text-white" : "text-slate-400 hover:text-white"
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                cameraMode === "orbit"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               <Compass className="h-3.5 w-3.5" />
@@ -645,10 +647,10 @@ export function Viewer3DShell({
                 }
                 setCameraMode("first_person");
               }}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-40 ${
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition disabled:opacity-40 ${
                 cameraMode === "first_person"
-                  ? "bg-emerald-600 text-white"
-                  : "text-slate-400 hover:text-white"
+                  ? "bg-teal-700 text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               <Footprints className="h-3.5 w-3.5" />
@@ -665,19 +667,19 @@ export function Viewer3DShell({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={`Search ${featureIndex.length} indexed features...`}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pl-8 pr-3 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+            className="studio-input py-1.5 pl-8 text-xs"
           />
           {searchResults.length > 0 && (
-            <div className="absolute left-0 right-0 top-9 z-30 max-h-60 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 shadow-xl">
+            <div className="absolute left-0 right-0 top-9 z-30 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-elevated">
               {searchResults.map((feat) => (
                 <button
                   key={`${feat.layer}-${feat.id}`}
                   type="button"
                   onClick={() => focusOnFeature(feat)}
-                  className="flex w-full items-center justify-between border-b border-slate-800 px-3 py-2 text-left text-xs hover:bg-slate-800"
+                  className="flex w-full items-center justify-between border-b border-slate-100 px-3 py-2 text-left text-xs hover:bg-slate-50"
                 >
-                  <span className="truncate font-medium text-white">{feat.name}</span>
-                  <span className="ml-2 shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-cyan-300">
+                  <span className="truncate font-medium text-slate-900">{feat.name}</span>
+                  <span className="ml-2 shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
                     {feat.layer}
                   </span>
                 </button>
@@ -691,10 +693,10 @@ export function Viewer3DShell({
           <button
             type="button"
             onClick={() => setShowRoutePanel((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
               showRoutePanel
-                ? "border-amber-500/50 bg-amber-500/15 text-amber-300"
-                : "border-slate-700 bg-slate-950 text-slate-300"
+                ? "border-amber-300 bg-amber-50 text-amber-800"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
             <RouteIcon className="h-3.5 w-3.5" />
@@ -703,10 +705,10 @@ export function Viewer3DShell({
           <button
             type="button"
             onClick={() => setGpsEnabled((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
               gpsEnabled
-                ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
-                : "border-slate-700 bg-slate-950 text-slate-300"
+                ? "border-sky-300 bg-sky-50 text-sky-800"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
             <LocateFixed className="h-3.5 w-3.5" />
@@ -715,10 +717,10 @@ export function Viewer3DShell({
           <button
             type="button"
             onClick={() => setShowSettings((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
               showSettings
-                ? "border-cyan-500/50 bg-cyan-500/15 text-cyan-200"
-                : "border-slate-700 bg-slate-950 text-slate-300"
+                ? "border-teal-300 bg-teal-50 text-teal-800"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -728,7 +730,7 @@ export function Viewer3DShell({
             type="button"
             onClick={toggleFullscreen}
             title="Toggle Fullscreen"
-            className="inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-950 p-1.5 text-slate-300 hover:text-white"
+            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           >
             {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </button>
@@ -737,7 +739,7 @@ export function Viewer3DShell({
 
       {/* Expandable Layer & Sensitivity Controls */}
       {showSettings && (
-        <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-xs">
+        <div className="studio-card space-y-3 p-3.5 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
@@ -756,10 +758,10 @@ export function Viewer3DShell({
                   key={key}
                   type="button"
                   onClick={() => toggleLayer(key)}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium ${
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
                     active
-                      ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-200"
-                      : "border-slate-700 bg-slate-950 text-slate-500"
+                      ? "border-teal-200 bg-teal-50 text-teal-800"
+                      : "border-slate-200 bg-slate-50 text-slate-400"
                   }`}
                 >
                   {active ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
@@ -770,10 +772,10 @@ export function Viewer3DShell({
             <button
               type="button"
               onClick={() => toggleLayer("labels")}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
                 visibility.labels
-                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
-                  : "border-slate-700 bg-slate-950 text-slate-500"
+                  ? "border-teal-200 bg-teal-50 text-teal-800"
+                  : "border-slate-200 bg-slate-50 text-slate-400"
               }`}
             >
               <Tag className="h-3 w-3" />
@@ -782,10 +784,10 @@ export function Viewer3DShell({
             <button
               type="button"
               onClick={() => setWireframeBuildings((v) => !v)}
-              className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
                 wireframeBuildings
-                  ? "border-violet-500/40 bg-violet-500/15 text-violet-200"
-                  : "border-slate-700 bg-slate-950 text-slate-400"
+                  ? "border-indigo-200 bg-indigo-50 text-indigo-800"
+                  : "border-slate-200 bg-white text-slate-600"
               }`}
             >
               Wireframe Buildings
@@ -793,10 +795,10 @@ export function Viewer3DShell({
             <button
               type="button"
               onClick={() => setHighlightEnabled((v) => !v)}
-              className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
                 highlightEnabled
-                  ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-200"
-                  : "border-slate-700 bg-slate-950 text-slate-400"
+                  ? "border-teal-200 bg-teal-50 text-teal-800"
+                  : "border-slate-200 bg-white text-slate-600"
               }`}
             >
               Selection Highlight
@@ -808,13 +810,13 @@ export function Viewer3DShell({
                 setWireframeBuildings(false);
                 setHighlightEnabled(true);
               }}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-300 hover:text-white"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-600 hover:bg-slate-50 hover:text-slate-900"
             >
               Reset Layers
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 text-[11px] text-slate-300">
+          <div className="flex flex-wrap items-center gap-6 text-[11px] text-slate-600">
             <label className="flex items-center gap-2">
               <span>Orbit Sensitivity ({orbitSensitivity.toFixed(2)})</span>
               <input
@@ -843,7 +845,7 @@ export function Viewer3DShell({
 
       {/* Main 3D Canvas */}
       <div
-        className={`relative w-full overflow-hidden rounded-xl border border-slate-800 bg-sky-200 ${
+        className={`relative w-full overflow-hidden rounded-xl border border-slate-200 bg-sky-100 shadow-card ${
           fullPage ? "h-[calc(100vh-88px)]" : isFullscreen ? "h-[85vh]" : "h-[560px]"
         }`}
       >
