@@ -42,3 +42,8 @@ def test_make_facade_image_arched_variant() -> None:
     img = _make_facade_image((240, 235, 220), (30, 50, 70), (100, 95, 85), (200, 195, 185), arched=True)
     assert img.size == (256, 256)
     assert img.mode == "RGB"
+
+
+def test_coordinate_service_southern_hemisphere_utm() -> None:
+    svc = CoordinateService([151.20, -33.87, 151.21, -33.86])
+    assert svc.frame.projected_crs.startswith("EPSG:327")
