@@ -10,7 +10,7 @@ describe("sceneIndex utilities", () => {
     bldg.userData = { name: "Horniman Circle Pavilion", category: "heritage" };
     root.add(bldg);
 
-    const index = buildFeatureIndex(root, null);
+    const index = buildFeatureIndex(null, null, root, null);
     expect(index.length).toBeGreaterThanOrEqual(1);
 
     const matches = searchFeatures(index, "Horniman");
