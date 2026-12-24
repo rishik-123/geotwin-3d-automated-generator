@@ -979,34 +979,34 @@ export function Viewer3DShell({
 
         {/* Contextual Selected Feature Panel */}
         {selectedFeature && (
-          <div className="absolute left-4 top-16 z-20 w-72 rounded-xl border border-slate-700 bg-slate-900/95 p-3.5 text-xs text-slate-200 shadow-2xl backdrop-blur">
+          <div className="absolute left-4 top-16 z-20 w-72 rounded-xl border border-slate-200 bg-white/95 p-4 text-xs text-slate-700 shadow-elevated backdrop-blur">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-400">
-                  {selectedFeature.layer} • {selectedFeature.category}
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-teal-700">
+                  {selectedFeature.layer} · {selectedFeature.category}
                 </div>
-                <h4 className="mt-0.5 text-sm font-bold text-white">{selectedFeature.name}</h4>
+                <h4 className="mt-0.5 text-sm font-semibold text-slate-900">{selectedFeature.name}</h4>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedFeature(null)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
-            <dl className="mt-2.5 space-y-1 text-[11px]">
+            <dl className="mt-2.5 space-y-1.5 text-[11px]">
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-400">Feature ID:</dt>
-                <dd className="truncate font-mono text-slate-200">{selectedFeature.id}</dd>
+                <dt className="text-slate-500">Feature ID:</dt>
+                <dd className="truncate font-mono text-slate-800">{selectedFeature.id}</dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-400">Source:</dt>
-                <dd className="text-slate-200">{selectedFeature.sourceDataset}</dd>
+                <dt className="text-slate-500">Source:</dt>
+                <dd className="text-slate-800">{selectedFeature.sourceDataset}</dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-400">Height / Floors:</dt>
-                <dd className="text-slate-200">
+                <dt className="text-slate-500">Height / Floors:</dt>
+                <dd className="text-slate-800">
                   {selectedFeature.heightM !== null
                     ? `${selectedFeature.heightM} m (${selectedFeature.heightSource || "unknown"})`
                     : selectedFeature.levels !== null
@@ -1015,8 +1015,8 @@ export function Viewer3DShell({
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-400">Coordinates:</dt>
-                <dd className="font-mono text-slate-200">
+                <dt className="text-slate-500">Coordinates:</dt>
+                <dd className="font-mono text-slate-800">
                   {selectedFeature.lonLat
                     ? `${selectedFeature.lonLat[1].toFixed(5)}, ${selectedFeature.lonLat[0].toFixed(5)}`
                     : "Information not available"}
@@ -1031,7 +1031,7 @@ export function Viewer3DShell({
                     setStartFeatureId(selectedFeature.id);
                     setShowRoutePanel(true);
                   }}
-                  className="flex-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                  className="flex-1 rounded-md border border-teal-200 bg-teal-50 py-1.5 text-[11px] font-medium text-teal-800 hover:bg-teal-100"
                 >
                   Set Start
                 </button>
@@ -1041,7 +1041,7 @@ export function Viewer3DShell({
                     setEndFeatureId(selectedFeature.id);
                     setShowRoutePanel(true);
                   }}
-                  className="flex-1 rounded-md border border-rose-500/40 bg-rose-500/15 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25"
+                  className="flex-1 rounded-md border border-rose-200 bg-rose-50 py-1.5 text-[11px] font-medium text-rose-700 hover:bg-rose-100"
                 >
                   Set Dest
                 </button>
