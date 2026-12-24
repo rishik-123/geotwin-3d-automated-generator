@@ -42,7 +42,7 @@
 ## Access & Authentication (`/admin`)
 
 - **Public Showcase (`/`):** Displays platform capabilities and read-only previews of completed 3D digital twins without exposing creation, upload, or job-log tools.
-- **Admin Studio (`/admin`):** Protected by HMAC-SHA256 bearer-token authentication (`POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`). Configure `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and `AUTH_SECRET_KEY` in `.env` or Coolify environment variables.
+- **Admin Studio (`/admin`):** Protected by HMAC-SHA256 bearer-token authentication (`POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`). Configure `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and `AUTH_SECRET_KEY` in `.env` or Coolify environment variables. See [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
 
 ---
 
