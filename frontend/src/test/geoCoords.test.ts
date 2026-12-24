@@ -3,13 +3,11 @@ import { hasGeographicReference, localXZToLonLat, lonLatToLocalXZ } from "../uti
 import type { GenerationManifest } from "../types/api";
 
 const SAMPLE_MANIFEST = {
+  coordinate_reference_system: "EPSG:32643",
   local_origin: {
-    utm_crs: "EPSG:32643",
-    origin_lon: 72.8335,
-    origin_lat: 18.932,
-    origin_easting: 271800,
-    origin_northing: 2094500,
-    origin_elevation_m: 10,
+    easting: 271800,
+    northing: 2094500,
+    elevation_m: 10,
   },
 } as unknown as GenerationManifest;
 
