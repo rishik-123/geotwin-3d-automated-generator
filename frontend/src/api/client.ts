@@ -80,6 +80,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const apiClient = {
+  login: (payload: LoginRequest) =>
+    request<LoginResponse>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  verifySession: () => request<SessionStatusResponse>("/api/v1/auth/me"),
+  logout: () =>
+    request<{ ok: boolean }>("/api/v1/auth/logout", {
+      method: "POST",
+    }),
   getHealth: () => request<HealthResponse>("/api/v1/health"),
   getReadiness: () => request<ReadinessResponse>("/api/v1/health/ready"),
   listProjects: () => request<ProjectSummary[]>("/api/v1/projects"),
