@@ -47,3 +47,8 @@ def test_make_facade_image_arched_variant() -> None:
 def test_coordinate_service_southern_hemisphere_utm() -> None:
     svc = CoordinateService([151.20, -33.87, 151.21, -33.86])
     assert svc.frame.projected_crs.startswith("EPSG:327")
+
+
+def test_coordinate_service_rejects_out_of_range_latitude() -> None:
+    with pytest.raises(ValueError, match="Invalid EPSG:4326"):
+        CoordinateService([72.83, -95.0, 72.84, 18.94])
