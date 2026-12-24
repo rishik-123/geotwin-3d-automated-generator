@@ -952,24 +952,24 @@ export function Viewer3DShell({
         {/* First-Person Mode Banner & PointerLock Prompt */}
         {cameraMode === "first_person" && (
           <>
-            <div className="absolute left-4 top-4 flex items-center gap-3 rounded-lg border border-emerald-500/40 bg-slate-900/90 px-3.5 py-2 text-xs text-emerald-200 shadow-lg backdrop-blur">
-              <Footprints className="h-4 w-4 text-emerald-400" />
+            <div className="absolute left-4 top-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2 text-xs text-slate-700 shadow-elevated backdrop-blur">
+              <Footprints className="h-4 w-4 text-teal-700" />
               <span>
                 {isPointerLocked
-                  ? "Mouse locked • WASD/Arrows walk • Shift sprint • Space jump • Esc unlock"
-                  : "Click 3D view to lock mouse & look • WASD/Arrows walk • Shift sprint"}
+                  ? "Mouse locked · WASD/Arrows walk · Shift sprint · Space jump · Esc unlock"
+                  : "Click 3D view to lock mouse & look · WASD/Arrows walk · Shift sprint"}
               </span>
               <button
                 type="button"
                 onClick={() => setCameraMode("orbit")}
-                className="rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                className="rounded-md bg-teal-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-teal-800"
               >
                 Exit to Orbit
               </button>
             </div>
             {!isPointerLocked && sceneObj && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="rounded-xl border border-slate-700 bg-slate-900/80 px-4 py-2.5 text-xs font-medium text-white shadow-xl backdrop-blur">
+                <div className="rounded-xl border border-slate-200 bg-white/95 px-4 py-2.5 text-xs font-medium text-slate-800 shadow-elevated backdrop-blur">
                   Click anywhere on the 3D scene to look around (360°)
                 </div>
               </div>
