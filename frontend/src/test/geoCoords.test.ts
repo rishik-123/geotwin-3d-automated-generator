@@ -5,8 +5,8 @@ import type { GenerationManifest } from "../types/api";
 const SAMPLE_MANIFEST = {
   coordinate_reference_system: "EPSG:32643",
   local_origin: {
-    easting: 271800,
-    northing: 2094500,
+    easting_m: 271800,
+    northing_m: 2094500,
     elevation_m: 10,
   },
 } as unknown as GenerationManifest;
