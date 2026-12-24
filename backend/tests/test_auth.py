@@ -89,3 +89,9 @@ def test_login_trims_username_whitespace() -> None:
     )
     assert res.status_code == 200
     assert res.json()["user"]["username"] == settings.admin_username
+
+
+def test_login_rejects_empty_fields_with_422() -> None:
+    client = TestClient(app)
+    res = client.post("/api/v1/auth/login", json={"username": "", "password": ""})
+    assert res.status_code == 422
