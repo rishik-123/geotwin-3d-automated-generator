@@ -1,5 +1,5 @@
 /**
- * Mode A (With Resources) workflow: drag-and-drop GeoJSON/PDF/image upload, georeferencing, conflict review, and 3D generation.
+ * Uploaded Files workflow: drag-and-drop GeoJSON/PDF/image upload, georeferencing, conflict review, and 3D generation.
  */
 import { useState, type ChangeEvent, type DragEvent } from "react";
 import {
@@ -19,6 +19,8 @@ import type {
   JobResponse,
   ResourceSessionResponse,
 } from "../types/api";
+import { Badge } from "./ui/Badge";
+import { FieldLabel } from "./ui/FieldLabel";
 
 interface Props {
   onJobStarted: (job: JobResponse) => void;
@@ -57,7 +59,7 @@ export function WithResourcesForm({ onJobStarted }: Props) {
     try {
       let curSession = session;
       if (!curSession) {
-        const name = projectName.trim().length >= 2 ? projectName.trim() : "Resource Digital Twin";
+        const name = projectName.trim().length >= 2 ? projectName.trim() : "Site Plan Digital Twin";
         curSession = await apiClient.createResourceSession(name);
       }
       const uploaded = await apiClient.uploadSessionFiles(curSession.id, files);
@@ -137,16 +139,16 @@ export function WithResourcesForm({ onJobStarted }: Props) {
   return (
     <div className="space-y-5">
       <div>
-        <label htmlFor="wr-project-name" className="block text-sm font-medium text-slate-300 mb-1.5">
+        <FieldLabel htmlFor="wr-project-name" hint="Optional">
           Project Name
-        </label>
+        </FieldLabel>
         <input
           id="wr-project-name"
           type="text"
           value={projectName}
           onChange={(e) => setProjectName(e.target.value)}
           placeholder="e.g., Campus Site Plan Twin"
-          className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+          className="studio-input"
         />
       </div>
 
@@ -158,19 +160,24 @@ export function WithResourcesForm({ onJobStarted }: Props) {
         }}
         onDragLeave={() => setDragOver(false)}
         onDrop={handleDrop}
-        className={`rounded-xl border-2 border-dashed p-6 text-center transition ${
-          dragOver ? "border-cyan-400 bg-cyan-500/10" : "border-slate-700 bg-slate-900/50"
+        className={`rounded-xl border-2 border-dashed p-7 text-center transition ${
+          dragOver
+            ? "border-teal-600 bg-teal-50/70"
+            : "border-slate-300 bg-slate-50/70 hover:border-slate-400"
         }`}
       >
-        <Upload className="mx-auto h-7 w-7 text-cyan-400 mb-2" />
-        <p className="text-sm font-medium text-slate-200">
-          Drag & drop GeoJSON, Site Plan PDFs, and Reference Images here
+        <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-lg bg-white border border-slate-200 text-teal-700">
+          <Upload className="h-5 w-5" />
+        </div>
+        <p className="text-sm font-medium text-slate-800">
+          Drop GeoJSON, Site Plan PDFs, or Site Photos here
         </p>
-        <p className="mt-1 text-xs text-slate-400">
-          Supported: <code>.geojson</code>, <code>.json</code>, <code>.pdf</code>, <code>.jpg</code>, <code>.jpeg</code>,{" "}
-          <code>.png</code>
+        <p className="mt-1 text-xs text-slate-500">
+          Supports <code className="font-mono">.geojson</code>, <code className="font-mono">.json</code>,{" "}
+          <code className="font-mono">.pdf</code>, <code className="font-mono">.jpg</code>,{" "}
+          <code className="font-mono">.png</code>
         </p>
-        <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700">
+        <label className="mt-4 inline-flex cursor-pointer items-center gap-2 studio-btn-secondary text-xs">
           {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
           <span>{uploading ? "Uploading..." : "Browse Files"}</span>
           <input
@@ -184,7 +191,7 @@ export function WithResourcesForm({ onJobStarted }: Props) {
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-300">
+        <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -192,19 +199,19 @@ export function WithResourcesForm({ onJobStarted }: Props) {
 
       {/* Uploaded Resource List */}
       {hasResources && session && (
-        <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-200">
-              Uploaded Resources ({session.resources.length})
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Uploaded Files ({session.resources.length})
             </h3>
             <button
               type="button"
               onClick={handleProcess}
               disabled={processing}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-cyan-500 disabled:opacity-40"
+              className="studio-btn-primary py-1.5 px-3.5 text-xs"
             >
               {processing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileCheck2 className="h-3.5 w-3.5" />}
-              {processing ? "Processing..." : "Process Resources"}
+              {processing ? "Processing..." : "Process Files"}
             </button>
           </div>
 
@@ -212,30 +219,30 @@ export function WithResourcesForm({ onJobStarted }: Props) {
             {session.resources.map((res) => (
               <div
                 key={res.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   {res.resource_type === "pdf" ? (
-                    <FileText className="h-4 w-4 text-amber-400" />
+                    <FileText className="h-4 w-4 text-amber-600" />
                   ) : res.resource_type === "image" ? (
-                    <ImageIcon className="h-4 w-4 text-emerald-400" />
+                    <ImageIcon className="h-4 w-4 text-teal-600" />
                   ) : (
-                    <MapPin className="h-4 w-4 text-cyan-400" />
+                    <MapPin className="h-4 w-4 text-sky-600" />
                   )}
-                  <span className="font-medium text-slate-100">{res.filename}</span>
-                  <span className="text-slate-500">
-                    ({res.resource_type.toUpperCase()}, {(res.size_bytes / 1024).toFixed(1)} KB, {res.storage_backend})
+                  <span className="font-medium text-slate-900">{res.filename}</span>
+                  <span className="text-slate-400">
+                    {res.resource_type.toUpperCase()} · {(res.size_bytes / 1024).toFixed(1)} KB
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2">
                   {res.resource_type === "pdf" && res.page_count && res.page_count > 1 && (
-                    <label className="flex items-center gap-1 text-[11px] text-slate-400">
+                    <label className="flex items-center gap-1.5 text-[11px] text-slate-500">
                       Page:
                       <select
                         value={(pdfPages[res.id] || res.selected_pages || [1])[0]}
                         onChange={(e) => setPdfPages({ ...pdfPages, [res.id]: [Number(e.target.value)] })}
-                        className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-200"
+                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-slate-800"
                       >
                         {Array.from({ length: res.page_count }, (_, i) => i + 1).map((p) => (
                           <option key={p} value={p}>
@@ -245,17 +252,12 @@ export function WithResourcesForm({ onJobStarted }: Props) {
                       </select>
                     </label>
                   )}
-                  <span
-                    className={`rounded px-2 py-0.5 text-[11px] uppercase ${
-                      res.status === "processed"
-                        ? "bg-emerald-500/15 text-emerald-300"
-                        : res.status === "failed"
-                        ? "bg-rose-500/15 text-rose-300"
-                        : "bg-slate-800 text-slate-300"
-                    }`}
+                  <Badge
+                    tone={res.status === "processed" ? "teal" : res.status === "failed" ? "red" : "neutral"}
+                    className="uppercase text-[10px]"
                   >
                     {res.status}
-                  </span>
+                  </Badge>
                 </div>
               </div>
             ))}
@@ -265,32 +267,32 @@ export function WithResourcesForm({ onJobStarted }: Props) {
 
       {/* Extraction Preview & Georeferencing */}
       {session?.report && (
-        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs">
-          <h3 className="text-sm font-semibold text-slate-100">Extraction & Quality Summary</h3>
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-xs">
+          <h3 className="text-sm font-semibold text-slate-900">Extraction &amp; Alignment Summary</h3>
           <div className="grid gap-3 sm:grid-cols-4">
-            <div className="rounded border border-slate-800 bg-slate-950/60 p-2.5">
-              <span className="text-slate-400">GeoJSON Features</span>
-              <p className="mt-1 text-base font-semibold text-cyan-300">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <span className="text-slate-500">GeoJSON Features</span>
+              <p className="mt-1 text-base font-semibold text-slate-900">
                 {session.report.features_by_source.geojson ?? 0}
               </p>
             </div>
-            <div className="rounded border border-slate-800 bg-slate-950/60 p-2.5">
-              <span className="text-slate-400">PDF Vectors</span>
-              <p className="mt-1 text-base font-semibold text-amber-300">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <span className="text-slate-500">PDF Vectors</span>
+              <p className="mt-1 text-base font-semibold text-slate-900">
                 {session.report.features_by_source.pdf_vectors ?? 0}
               </p>
             </div>
-            <div className="rounded border border-slate-800 bg-slate-950/60 p-2.5">
-              <span className="text-slate-400">Conflicts / Duplicates</span>
-              <p className="mt-1 text-base font-semibold text-slate-100">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <span className="text-slate-500">Conflicts / Duplicates</span>
+              <p className="mt-1 text-base font-semibold text-slate-900">
                 {session.report.conflicting_features} / {session.report.duplicate_features}
               </p>
             </div>
-            <div className="rounded border border-slate-800 bg-slate-950/60 p-2.5">
-              <span className="text-slate-400">Georeferencing</span>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <span className="text-slate-500">Georeferencing</span>
               <p
                 className={`mt-1 font-semibold ${
-                  session.georeferencing.status === "georeferenced" ? "text-emerald-400" : "text-amber-300"
+                  session.georeferencing.status === "georeferenced" ? "text-teal-700" : "text-amber-700"
                 }`}
               >
                 {session.georeferencing.status.toUpperCase()}
@@ -298,16 +300,15 @@ export function WithResourcesForm({ onJobStarted }: Props) {
             </div>
           </div>
 
-          {/* PDF Georeferencing Alignment Helper */}
           {hasPdf && session.georeferencing.status === "unreferenced" && (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 space-y-2.5">
-              <p className="font-medium text-amber-200">
-                PDF Georeferencing Required: Align extracted PDF shapes to a target EPSG:4326 bounding box.
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 space-y-2.5">
+              <p className="font-medium text-amber-900">
+                PDF Georeferencing Required: Align extracted PDF geometry to a target EPSG:4326 bounding box.
               </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 items-end">
                 {(["Min Lon", "Min Lat", "Max Lon", "Max Lat"] as const).map((lbl, idx) => (
                   <div key={lbl}>
-                    <label className="block text-slate-300 mb-1">{lbl}</label>
+                    <label className="block text-slate-600 mb-1">{lbl}</label>
                     <input
                       type="number"
                       step="0.0005"
@@ -317,14 +318,14 @@ export function WithResourcesForm({ onJobStarted }: Props) {
                         next[idx] = Number(e.target.value);
                         setTargetBbox(next);
                       }}
-                      className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100"
+                      className="studio-input py-1 text-xs font-mono"
                     />
                   </div>
                 ))}
                 <button
                   type="button"
                   onClick={handleGeoreference}
-                  className="rounded bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-500"
+                  className="rounded-lg bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700"
                 >
                   Align PDF
                 </button>
@@ -332,22 +333,23 @@ export function WithResourcesForm({ onJobStarted }: Props) {
             </div>
           )}
 
-          {/* Conflict Review */}
           {session.conflicts.length > 0 && (
             <div className="space-y-2">
-              <p className="font-semibold text-slate-200">Conflicts Requiring Review ({session.conflicts.length}):</p>
+              <p className="font-semibold text-slate-800">
+                Conflicts Requiring Review ({session.conflicts.length}):
+              </p>
               {session.conflicts.map((c) => (
                 <div
                   key={c.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/70 px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
                 >
-                  <span className="text-slate-300">{c.reason}</span>
+                  <span className="text-slate-700">{c.reason}</span>
                   <select
                     value={resolutions[c.id] || c.resolution}
                     onChange={(e) =>
                       setResolutions({ ...resolutions, [c.id]: e.target.value as ConflictResolution })
                     }
-                    className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-200"
+                    className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-800"
                   >
                     <option value="keep_primary">Keep GeoJSON (Primary)</option>
                     <option value="keep_both">Keep Both</option>
@@ -358,26 +360,25 @@ export function WithResourcesForm({ onJobStarted }: Props) {
             </div>
           )}
 
-          {/* Admin Confirmation & Phase 3 Trigger */}
-          <label className="flex items-center gap-2 pt-1 text-slate-200 cursor-pointer">
+          <label className="flex items-center gap-2 pt-1 text-slate-700 cursor-pointer">
             <input
               type="checkbox"
               checked={adminConfirmed}
               onChange={(e) => setAdminConfirmed(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-600 bg-slate-950 text-cyan-500"
+              className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
             />
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-            <span>I have reviewed the extracted resources and confirm integration into the 3D generation engine.</span>
+            <CheckCircle2 className="h-4 w-4 text-teal-600 shrink-0" />
+            <span>I have reviewed the extracted resources and confirm 3D generation.</span>
           </label>
 
           <button
             type="button"
             disabled={!adminConfirmed || integrating || session.georeferencing.status !== "georeferenced"}
             onClick={handleIntegrateAndGenerate}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="studio-btn-primary py-2.5"
           >
             {integrating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Box className="h-4 w-4" />}
-            {integrating ? "Integrating & Generating 3D..." : "Integrate & Generate 3D Digital Twin"}
+            {integrating ? "Generating 3D Scene..." : "Integrate & Generate 3D Digital Twin"}
           </button>
         </div>
       )}
