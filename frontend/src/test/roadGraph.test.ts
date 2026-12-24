@@ -1,6 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { buildRoadGraph, findShortestRoute } from "../utils/roadGraph";
-import type { UnifiedGeographicDataset } from "../types/api";
+import type { GenerationManifest, UnifiedGeographicDataset } from "../types/api";
+
+const SAMPLE_MANIFEST = {
+  coordinate_reference_system: "EPSG:32643",
+  local_origin: {
+    easting: 271800,
+    northing: 2094500,
+    elevation_m: 0,
+  },
+} as unknown as GenerationManifest;
 
 const MOCK_DATASET = {
   roads: {
@@ -20,26 +29,23 @@ const MOCK_DATASET = {
       },
     ],
   },
-  local_origin: {
-    utm_crs: "EPSG:32643",
-    origin_lon: 72.833,
-    origin_lat: 18.932,
-  },
 } as unknown as UnifiedGeographicDataset;
 
 describe("roadGraph A* pathfinding", () => {
   it("builds a connected road graph from dataset features", () => {
-    const graph = buildRoadGraph(MOCK_DATASET);
-    expect(graph.nodes.length).toBeGreaterThanOrEqual(2);
+    const graph = buildRoadGraph(MOCK_DATASET, SAMPLE_MANIFEST);
+    expect(graph.nodes.size).toBeGreaterThanOrEqual(2);
+    expect(graph.edgeCount).toBeGreaterThan(0);
   });
 
   it("finds a shortest route between two nearby points", () => {
-    const graph = buildRoadGraph(MOCK_DATASET);
-    const start = graph.nodes[0];
-    const end = graph.nodes[graph.nodes.length - 1];
-    const route = findShortestRoute(graph, [start.x, start.z], [end.x, end.z]);
-    expect(route).not.toBeNull();
-    expect(route!.points.length).toBeGreaterThanOrEqual(2);
-    expect(route!.distanceMeters).toBeGreaterThan(0);
+    const graph = buildRoadGraph(MOCK_DATASET, SAMPLE_MANIFEST);
+    const allNodes = Array.from(graph.nodes.values());
+    const start = allNodes[0];
+    const end = allNodes[allNodes.length - 1];
+    const route = findShortestRoute(graph, start.xz, end.xz);
+    expect(route.found).toBe(true);
+    expect(route.pathXZ.length).toBeGreaterThanOrEqual(2);
+    expect(route.distanceMeters).toBeGreaterThan(0);
   });
 });
