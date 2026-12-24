@@ -101,3 +101,9 @@ def test_me_rejects_non_bearer_authorization_header() -> None:
     client = TestClient(app)
     res = client.get("/api/v1/auth/me", headers={"Authorization": "Basic abcdef"})
     assert res.status_code == 401
+
+
+def test_me_rejects_invalid_token_signature() -> None:
+    client = TestClient(app)
+    res = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer a.b.!!!"})
+    assert res.status_code == 401
