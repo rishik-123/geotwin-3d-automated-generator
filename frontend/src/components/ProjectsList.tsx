@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { Box, FolderKanban, HardDrive, Search } from "lucide-react";
 import type { DashboardOverview, JobResponse } from "../types/api";
+import { formatBytes } from "../utils/formatters";
 import { Badge } from "./ui/Badge";
 import { EmptyState } from "./ui/EmptyState";
 
@@ -68,7 +69,7 @@ export function ProjectsList({ jobs, selectedJobId, overview, onSelectJob, onOpe
               Object Storage
             </span>
             <p className="mt-1 text-sm font-semibold text-slate-900">
-              {overview.storage?.object_count ?? 0} objs ({(storageBytes / (1024 * 1024)).toFixed(1)} MB)
+              {overview.storage?.object_count ?? 0} objs ({formatBytes(storageBytes)})
             </p>
           </div>
         </div>
