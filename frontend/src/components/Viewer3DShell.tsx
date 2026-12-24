@@ -1197,10 +1197,10 @@ export function Viewer3DShell({
         )}
 
         {!modelUrl && !loadError && (
-          <div className="pointer-events-none absolute left-4 top-4 rounded-lg border border-slate-800 bg-slate-900/90 px-3.5 py-2.5 backdrop-blur">
-            <p className="text-xs font-semibold text-slate-200">3D Viewer Shell Ready</p>
-            <p className="mt-0.5 text-[11px] text-slate-400">
-              Acquire a locality in Mode B, upload resources in Mode A, or reconstruct LiDAR/Photogrammetry in Phase 5.
+          <div className="pointer-events-none absolute left-4 top-4 rounded-xl border border-slate-200 bg-white/95 px-4 py-3 shadow-card backdrop-blur">
+            <p className="text-xs font-semibold text-slate-900">3D Viewer Ready</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Generate a twin from Location Search, Uploaded Files, or 3D Scan to inspect it here.
             </p>
           </div>
         )}
@@ -1209,37 +1209,39 @@ export function Viewer3DShell({
       {/* Generation Manifest Statistics */}
       {manifest && (
         <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-6">
-          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-            <span className="text-slate-400">Buildings</span>
-            <p className="mt-1 text-base font-semibold text-slate-100">{manifest.building_count}</p>
+          <div className="studio-card p-3">
+            <span className="text-slate-500">Buildings</span>
+            <p className="mt-1 text-base font-semibold text-slate-900">{manifest.building_count}</p>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-            <span className="text-slate-400">Roads & Paths</span>
-            <p className="mt-1 text-base font-semibold text-slate-100">
+          <div className="studio-card p-3">
+            <span className="text-slate-500">Roads &amp; Paths</span>
+            <p className="mt-1 text-base font-semibold text-slate-900">
               {manifest.road_count} / {manifest.path_count}
             </p>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-            <span className="text-slate-400">Parks & Trees</span>
-            <p className="mt-1 text-base font-semibold text-emerald-300">
+          <div className="studio-card p-3">
+            <span className="text-slate-500">Parks &amp; Trees</span>
+            <p className="mt-1 text-base font-semibold text-teal-700">
               {manifest.park_count} / {manifest.tree_count}
             </p>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-            <span className="text-slate-400">Terrain</span>
-            <p className="mt-1 text-xs font-medium text-slate-200">
+          <div className="studio-card p-3">
+            <span className="text-slate-500">Terrain</span>
+            <p className="mt-1 text-xs font-medium text-slate-700">
               {manifest.terrain_info.terrain_derived ? manifest.terrain_info.source_name : "Flat-Ground Fallback"}
             </p>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-            <span className="text-slate-400">GLB Size / Meshes</span>
-            <p className="mt-1 text-sm font-semibold text-cyan-300">
+          <div className="studio-card p-3">
+            <span className="text-slate-500">GLB Size / Meshes</span>
+            <p className="mt-1 text-sm font-semibold font-mono text-slate-900">
               {(manifest.export_file_size_bytes / 1024).toFixed(1)} KB ({manifest.generated_mesh_count})
             </p>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-            <span className="text-slate-400">Projected CRS</span>
-            <p className="mt-1 text-sm font-semibold text-emerald-300">{manifest.coordinate_reference_system}</p>
+          <div className="studio-card p-3">
+            <span className="text-slate-500">Projected CRS</span>
+            <p className="mt-1 text-sm font-semibold font-mono text-teal-700">
+              {manifest.coordinate_reference_system}
+            </p>
           </div>
         </div>
       )}
