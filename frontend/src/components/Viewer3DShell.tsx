@@ -1149,7 +1149,7 @@ export function Viewer3DShell({
             type="button"
             title="Fit Model to Screen"
             onClick={handleFitToScreen}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-900/90 text-cyan-300 shadow hover:bg-slate-800"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white/95 text-teal-700 shadow-card hover:bg-white"
           >
             <Maximize2 className="h-4 w-4" />
           </button>
@@ -1157,7 +1157,7 @@ export function Viewer3DShell({
             type="button"
             title="Zoom In"
             onClick={() => handleZoom(0.8)}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-900/90 text-slate-100 shadow hover:bg-slate-800"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white/95 text-slate-700 shadow-card hover:bg-white hover:text-slate-900"
           >
             <Plus className="h-4 w-4" />
           </button>
@@ -1165,7 +1165,7 @@ export function Viewer3DShell({
             type="button"
             title="Zoom Out"
             onClick={() => handleZoom(1.25)}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-900/90 text-slate-100 shadow hover:bg-slate-800"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white/95 text-slate-700 shadow-card hover:bg-white hover:text-slate-900"
           >
             <Minus className="h-4 w-4" />
           </button>
@@ -1173,7 +1173,7 @@ export function Viewer3DShell({
             type="button"
             title="Reset Camera"
             onClick={handleResetCamera}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-900/90 text-slate-100 shadow hover:bg-slate-800"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white/95 text-slate-700 shadow-card hover:bg-white hover:text-slate-900"
           >
             <RotateCcw className="h-4 w-4" />
           </button>
