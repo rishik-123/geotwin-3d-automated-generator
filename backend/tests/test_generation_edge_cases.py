@@ -22,3 +22,10 @@ def test_coordinate_service_center_maps_near_origin() -> None:
     x, z = svc.lonlat_to_local_xz(72.835, 18.935)
     assert abs(x) < 1e-3
     assert abs(z) < 1e-3
+
+
+def test_coordinate_service_frame_dimensions_positive() -> None:
+    svc = CoordinateService([72.83, 18.93, 72.84, 18.94])
+    assert svc.frame.width_m > 0
+    assert svc.frame.depth_m > 0
+    assert svc.frame.projected_crs.startswith("EPSG:326")
