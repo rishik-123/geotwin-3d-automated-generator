@@ -53,8 +53,8 @@ describe("GeoTwin Public vs /admin Routing & Auth Gate", () => {
     render(<App />);
 
     expect(screen.getByText("GeoTwin Admin")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: "admin" } });
-    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: "secret" } });
+    fireEvent.change(screen.getByLabelText(/^Username$/i), { target: { value: "admin" } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: "secret" } });
     fireEvent.click(screen.getByRole("button", { name: /Sign in to Studio/i }));
 
     await waitFor(() => {
