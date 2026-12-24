@@ -24,3 +24,8 @@ ADMIN_PASSWORD=replace-with-strong-password
 AUTH_SECRET_KEY=replace-with-64-char-random-secret
 AUTH_TOKEN_TTL_HOURS=24
 ```
+
+## Coolify & Nginx Notes
+
+- The production `frontend` container uses `nginx` with `try_files $uri $uri/ /index.html;`, so direct navigation or page refresh on `/admin` resolves cleanly to the React app.
+- Set `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and `AUTH_SECRET_KEY` as Runtime variables on the `backend` service in Coolify before deploying.
