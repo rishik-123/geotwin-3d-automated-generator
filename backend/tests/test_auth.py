@@ -95,3 +95,9 @@ def test_login_rejects_empty_fields_with_422() -> None:
     client = TestClient(app)
     res = client.post("/api/v1/auth/login", json={"username": "", "password": ""})
     assert res.status_code == 422
+
+
+def test_me_rejects_non_bearer_authorization_header() -> None:
+    client = TestClient(app)
+    res = client.get("/api/v1/auth/me", headers={"Authorization": "Basic abcdef"})
+    assert res.status_code == 401
