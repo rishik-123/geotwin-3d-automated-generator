@@ -38,7 +38,7 @@ export function PublicLanding({ onOpenAdmin, onPreviewProject }: PublicLandingPr
             </span>
           </div>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex">
+          <nav aria-label="Public navigation" className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex">
             <a href="#capabilities" className="hover:text-slate-900 transition">
               Capabilities
             </a>
@@ -171,6 +171,9 @@ export function PublicLanding({ onOpenAdmin, onPreviewProject }: PublicLandingPr
             <p className="mt-1 text-xs text-slate-500">
               Sign in to the Admin Console at <code className="font-mono text-slate-700">/admin</code> to generate your first digital twin.
             </p>
+            <button type="button" onClick={onOpenAdmin} className="mt-4 studio-btn-primary text-xs">
+              Sign in to /admin
+            </button>
           </div>
         ) : (
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -213,7 +216,7 @@ export function PublicLanding({ onOpenAdmin, onPreviewProject }: PublicLandingPr
 
       <footer className="border-t border-slate-200/80 bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-xs text-slate-500">
-          <span>GeoTwin 3D — Spatial Digital Twin Platform</span>
+          <span>&copy; {new Date().getFullYear()} GeoTwin 3D — Spatial Digital Twin Platform</span>
           <span>Public Showcase · Admin workspace at /admin</span>
         </div>
       </footer>
