@@ -29,3 +29,4 @@ AUTH_TOKEN_TTL_HOURS=24
 
 - The production `frontend` container uses `nginx` with `try_files $uri $uri/ /index.html;`, so direct navigation or page refresh on `/admin` resolves cleanly to the React app.
 - Set `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and `AUTH_SECRET_KEY` as Runtime variables on the `backend` service in Coolify before deploying.
+- For local development without overrides, default credentials are `admin` / `geotwin-admin-2026` (override via `.env`).
