@@ -1123,16 +1123,16 @@ export function Viewer3DShell({
 
         {/* GPS Status Overlay */}
         {gpsEnabled && (
-          <div className="absolute bottom-4 left-24 z-20 rounded-lg border border-sky-500/40 bg-slate-900/95 px-3 py-2 text-[11px] text-sky-200 shadow-lg backdrop-blur">
+          <div className="absolute bottom-4 left-24 z-20 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 text-[11px] text-slate-700 shadow-elevated backdrop-blur">
             {gpsError ? (
-              <span className="text-rose-300">GPS: {gpsError}</span>
+              <span className="text-rose-600">GPS: {gpsError}</span>
             ) : gpsReading ? (
               <div>
-                <div>
+                <div className="font-mono">
                   GPS: {gpsReading.lat.toFixed(6)}, {gpsReading.lon.toFixed(6)} (±{gpsReading.acc} m)
                 </div>
                 {!hasGeoRef && (
-                  <div className="mt-0.5 text-amber-300">
+                  <div className="mt-0.5 text-amber-700">
                     Model is unreferenced/local-only — GPS marker cannot be aligned.
                   </div>
                 )}
