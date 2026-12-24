@@ -22,7 +22,7 @@ export function StatCard({ label, value, accent = "default", icon }: StatCardPro
         {icon}
         <span>{label}</span>
       </div>
-      <p className={`mt-1 text-lg font-semibold ${VALUE_COLOR[accent]}`}>{value}</p>
+      <p className={`mt-1 text-lg font-semibold tabular-nums ${VALUE_COLOR[accent]}`}>{value}</p>
     </div>
   );
 }
