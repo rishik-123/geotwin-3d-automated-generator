@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
 
+    # Admin Authentication
+    admin_username: str = "admin"
+    admin_password: str = "geotwin-admin-2026"
+    auth_secret_key: str = "geotwin-dev-secret-change-in-prod"
+    auth_token_ttl_hours: int = 24
+
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     database_url: str = "postgresql+psycopg://geotwin:geotwin_dev_password@localhost:5432/geotwin_db"
