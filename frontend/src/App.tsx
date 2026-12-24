@@ -98,6 +98,25 @@ export default function App() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
+  useEffect(() => {
+    if (isStandaloneFp) {
+      document.title = `${fpProjectName || "First-Person Explorer"} — GeoTwin 3D`;
+    } else if (inAdmin) {
+      document.title = authUser ? "Admin Studio — GeoTwin 3D" : "Admin Sign In — GeoTwin 3D";
+    } else {
+      document.title = "GeoTwin 3D — Spatial Digital Twin Studio";
+    }
+  }, [inAdmin, authUser, isStandaloneFp, fpProjectName]);
+
+  useEffect(() => {
+    if (!publicPreviewProject) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPublicPreviewProject(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [publicPreviewProject]);
+
   // Verify existing session token when entering /admin
   useEffect(() => {
     if (!inAdmin) return;
@@ -365,6 +384,7 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? "page" : undefined}
                   onClick={() => setActiveTab(item.id)}
                   className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
                     active
