@@ -11,6 +11,8 @@ import type {
   HealthResponse,
   JobCreateRequest,
   JobResponse,
+  LoginRequest,
+  LoginResponse,
   ProjectSummary,
   ReadinessResponse,
   ReconstructionAssetRecord,
@@ -19,10 +21,36 @@ import type {
   ReconstructionSessionResponse,
   ResourceRecord,
   ResourceSessionResponse,
+  SessionStatusResponse,
   UnifiedGeographicDataset,
 } from "../types/api";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+const AUTH_TOKEN_KEY = "geotwin_admin_token";
+
+export function getStoredAuthToken(): string | null {
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string): void {
+  try {
+    window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+  } catch {
+    // ignore storage quota/SSR errors
+  }
+}
+
+export function clearStoredAuthToken(): void {
+  try {
+    window.localStorage.removeItem(AUTH_TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function resolveApiUrl(path: string): string {
   if (path.startsWith("http://") || path.startsWith("https://")) {
