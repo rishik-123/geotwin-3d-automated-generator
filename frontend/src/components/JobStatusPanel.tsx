@@ -124,7 +124,24 @@ export function JobStatusPanel({ job, onRetry }: Props) {
           </div>
         </div>
         <div className="max-h-64 space-y-2 overflow-y-auto font-mono text-xs">
-          {filteredLogs.map((entry, idx) => (
+          {filteredLogs.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center font-sans text-slate-500">
+              <p>No log entries match the current filter.</p>
+              {job.logs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLevelFilter("all");
+                    setStageFilter("");
+                  }}
+                  className="mt-2 studio-btn-secondary py-1 px-2.5 text-xs"
+                >
+                  Clear log filters
+                </button>
+              )}
+            </div>
+          ) : (
+            filteredLogs.map((entry, idx) => (
             <div key={idx} className="rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2">
               <div className="flex items-center justify-between text-[11px] text-slate-400">
                 <span className="font-medium text-slate-600">[{entry.stage}]</span>
@@ -142,7 +159,8 @@ export function JobStatusPanel({ job, onRetry }: Props) {
                 {entry.message}
               </p>
             </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
     </div>
