@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Box, Building2, Compass, Layers, Lock, MapPin, Scan } from "lucide-react";
 import { apiClient } from "../api/client";
-import type { ProjectSummary } from "../types/api";
+import type { JobResponse } from "../types/api";
 
 interface PublicLandingProps {
   onOpenAdmin: () => void;
-  onPreviewProject?: (project: ProjectSummary) => void;
+  onPreviewProject?: (job: JobResponse) => void;
 }
 
 /**
@@ -13,13 +13,13 @@ interface PublicLandingProps {
  * Keeps creation, file uploads, and system logs strictly behind /admin.
  */
 export function PublicLanding({ onOpenAdmin, onPreviewProject }: PublicLandingProps) {
-  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [projects, setProjects] = useState<JobResponse[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
 
   useEffect(() => {
     apiClient
-      .listProjects()
-      .then((list) => setProjects(list.filter((p) => p.status === "completed" && p.model_url)))
+      .listJobs()
+      .then((list) => setProjects(list.filter((j) => j.status === "completed" && Boolean(j.model_url))))
       .catch(() => setProjects([]))
       .finally(() => setLoadingProjects(false));
   }, []);
@@ -189,10 +189,10 @@ export function PublicLanding({ onOpenAdmin, onPreviewProject }: PublicLandingPr
                       {new Date(p.created_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <h3 className="mt-3 text-sm font-semibold text-slate-900 truncate">{p.name}</h3>
-                  {p.location_label && (
-                    <p className="mt-1 text-xs text-slate-500 line-clamp-2">{p.location_label}</p>
-                  )}
+                  <h3 className="mt-3 text-sm font-semibold text-slate-900 truncate">{p.project_name}</h3>
+                  <p className="mt-1 text-xs text-slate-500 capitalize">
+                    {p.mode.replace("_", " ")}
+                  </p>
                 </div>
 
                 {onPreviewProject && (
