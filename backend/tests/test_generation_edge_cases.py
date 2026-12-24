@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.services.generation.coordinate_service import CoordinateService
+from app.services.generation.material_service import _make_facade_image
 
 
 def test_coordinate_service_rejects_malformed_bbox_length() -> None:
@@ -29,3 +30,9 @@ def test_coordinate_service_frame_dimensions_positive() -> None:
     assert svc.frame.width_m > 0
     assert svc.frame.depth_m > 0
     assert svc.frame.projected_crs.startswith("EPSG:326")
+
+
+def test_make_facade_image_returns_256_rgb_image() -> None:
+    img = _make_facade_image((220, 210, 195), (40, 60, 80), (90, 90, 90), (180, 170, 160))
+    assert img.size == (256, 256)
+    assert img.mode == "RGB"
