@@ -70,3 +70,11 @@ def test_auth_login_me_and_logout_endpoints() -> None:
     logout_res = client.post("/api/v1/auth/logout")
     assert logout_res.status_code == 200
     assert logout_res.json() == {"ok": True}
+
+
+def test_verify_token_rejects_expired_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    token, ttl = issue_token("admin")
+    future = time.time() + ttl + 60
+    monkeypatch.setattr("app.services.auth_service.time.time", lambda: future)
+    with pytest.raises(AuthError, match="expired"):
+        verify_token(token)
