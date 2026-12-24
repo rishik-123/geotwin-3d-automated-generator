@@ -409,3 +409,26 @@ export interface ReconstructionSessionResponse {
   updated_at: string;
   completed_at?: string | null;
 }
+
+export interface AuthUser {
+  username: string;
+  role: string;
+}
+
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: AuthUser;
+}
+
+export interface SessionStatusResponse {
+  authenticated: boolean;
+  username: string;
+  role: string;
+}
