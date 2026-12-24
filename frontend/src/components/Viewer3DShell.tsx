@@ -1052,13 +1052,13 @@ export function Viewer3DShell({
 
         {/* Route Planner Overlay */}
         {showRoutePanel && (
-          <div className="absolute right-16 top-4 z-20 w-72 rounded-xl border border-slate-700 bg-slate-900/95 p-3.5 text-xs text-slate-200 shadow-2xl backdrop-blur">
+          <div className="absolute right-16 top-4 z-20 w-72 rounded-xl border border-slate-200 bg-white/95 p-4 text-xs text-slate-700 shadow-elevated backdrop-blur">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 font-semibold text-amber-300">
-                <Navigation className="h-3.5 w-3.5" />
-                Road & Path Route Planner
+              <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                <Navigation className="h-3.5 w-3.5 text-amber-600" />
+                Road &amp; Path Route Planner
               </div>
-              <button type="button" onClick={() => setShowRoutePanel(false)} className="text-slate-400 hover:text-white">
+              <button type="button" onClick={() => setShowRoutePanel(false)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -1066,7 +1066,7 @@ export function Viewer3DShell({
               <select
                 value={startFeatureId}
                 onChange={(e) => setStartFeatureId(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] text-white"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-800 focus:border-teal-600 focus:outline-none"
               >
                 <option value="">Select start building/POI...</option>
                 <option value="__current_camera__">Current Camera Position</option>
@@ -1079,7 +1079,7 @@ export function Viewer3DShell({
               <select
                 value={endFeatureId}
                 onChange={(e) => setEndFeatureId(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] text-white"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-800 focus:border-teal-600 focus:outline-none"
               >
                 <option value="">Select destination...</option>
                 {routableFeatures.map((f) => (
@@ -1092,14 +1092,14 @@ export function Viewer3DShell({
                 <button
                   type="button"
                   onClick={handleCalculateRoute}
-                  className="flex-1 rounded-lg bg-amber-600 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-500"
+                  className="flex-1 rounded-lg bg-amber-600 py-1.5 text-[11px] font-medium text-white hover:bg-amber-700"
                 >
                   Find Route
                 </button>
                 <button
                   type="button"
                   onClick={() => setRouteResult(null)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[11px] text-slate-300 hover:text-white"
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                 >
                   Reset
                 </button>
@@ -1108,8 +1108,8 @@ export function Viewer3DShell({
                 <div
                   className={`rounded-lg border p-2 text-[11px] ${
                     routeResult.found
-                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-                      : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                      ? "border-teal-200 bg-teal-50 text-teal-800"
+                      : "border-rose-200 bg-rose-50 text-rose-700"
                   }`}
                 >
                   {routeResult.found
