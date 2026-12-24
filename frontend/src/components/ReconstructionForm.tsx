@@ -11,6 +11,7 @@ import type {
   ReconstructionSessionResponse,
   SurfaceMethod,
 } from "../types/api";
+import { formatBytes } from "../utils/formatters";
 import { FieldLabel } from "./ui/FieldLabel";
 
 interface Props {
@@ -264,7 +265,7 @@ export function ReconstructionForm({ onOpenViewer }: Props) {
                   </span>
                 </div>
                 <div className="text-slate-500 font-mono text-[11px]">
-                  {(a.size_bytes / 1024).toFixed(1)} KB · {a.storage_backend}
+                  {formatBytes(a.size_bytes)} · {a.storage_backend}
                 </div>
               </div>
             ))}
