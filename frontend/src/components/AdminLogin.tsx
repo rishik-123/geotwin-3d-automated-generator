@@ -85,7 +85,11 @@ export function AdminLogin({ onSuccess, onBackToPublic }: AdminLoginProps) {
                 type="text"
                 autoComplete="username"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  if (error) setError(null);
+                }}
+                disabled={loading}
                 placeholder="admin"
                 className="studio-input"
                 autoFocus
@@ -105,7 +109,11 @@ export function AdminLogin({ onSuccess, onBackToPublic }: AdminLoginProps) {
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  disabled={loading}
                   placeholder="Enter your password"
                   className="studio-input pr-10"
                 />
