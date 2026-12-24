@@ -15,7 +15,9 @@ describe("Studio UI Primitives", () => {
   it("renders Card and Badge with expected text", () => {
     render(
       <Card>
-        <Badge tone="teal">Verified</Badge>
+        <Badge tone="teal" dot>
+          Verified
+        </Badge>
       </Card>
     );
     expect(screen.getByText("Verified")).toBeInTheDocument();
