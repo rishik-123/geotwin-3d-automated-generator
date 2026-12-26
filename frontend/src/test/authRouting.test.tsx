@@ -62,4 +62,57 @@ describe("GeoTwin Public vs /admin Routing & Auth Gate", () => {
     });
     expect(window.localStorage.getItem("geotwin_admin_token")).toBe("signed-demo-token");
   });
+
+  it("exchanges Microsoft SSO callback code, stores token, and opens Admin Studio", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes("/api/v1/auth/sso/exchange")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              access_token: "ms-sso-jwt",
+              token_type: "bearer",
+              expires_in: 86400,
+              user: {
+                username: "Ada Lovelace",
+                role: "admin",
+                email: "ada@contoso.com",
+                auth_provider: "microsoft",
+              },
+            }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => [],
+        });
+      })
+    );
+
+    window.history.replaceState({}, "", "/admin/auth/callback?code=handoff-123");
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Create Digital Twin")).toBeInTheDocument();
+    });
+    expect(window.localStorage.getItem("geotwin_admin_token")).toBe("ms-sso-jwt");
+    expect(window.location.pathname).toBe("/admin");
+    expect(window.location.search).toBe("");
+    expect(screen.getByText("ada@contoso.com")).toBeInTheDocument();
+    expect(screen.getByText(/Microsoft SSO/i)).toBeInTheDocument();
+  });
+
+  it("shows authorization error on /admin/auth/callback?error=access_denied", async () => {
+    window.history.replaceState({}, "", "/admin/auth/callback?error=access_denied");
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /Microsoft account is not authorized/i
+      );
+    });
+    expect(window.location.pathname).toBe("/admin");
+    expect(window.location.search).toBe("");
+  });
 });

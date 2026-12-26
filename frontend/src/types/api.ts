@@ -413,6 +413,8 @@ export interface ReconstructionSessionResponse {
 export interface AuthUser {
   username: string;
   role: string;
+  email?: string | null;
+  auth_provider?: string;
 }
 
 export interface LoginRequest {
@@ -431,4 +433,16 @@ export interface SessionStatusResponse {
   authenticated: boolean;
   username: string;
   role: string;
+  email?: string | null;
+  auth_provider?: string;
+}
+
+export interface AuthProvidersResponse {
+  password_enabled: boolean;
+  microsoft_sso_enabled: boolean;
+  microsoft_login_url: string | null;
+}
+
+export interface SSOExchangeRequest {
+  code: string;
 }

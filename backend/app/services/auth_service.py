@@ -35,19 +35,28 @@ def verify_credentials(username: str, password: str) -> bool:
     return user_ok and pass_ok
 
 
-def issue_token(username: str) -> tuple[str, int]:
+def issue_token(
+    username: str,
+    *,
+    role: str = "admin",
+    email: str | None = None,
+    auth_provider: str = "password",
+) -> tuple[str, int]:
     """Issue a signed bearer token and return (token, ttl_seconds)."""
     settings = get_settings()
     now = int(time.time())
     ttl_seconds = max(300, settings.auth_token_ttl_hours * 3600)
 
     header = {"alg": "HS256", "typ": "JWT"}
-    payload = {
+    payload: dict[str, Any] = {
         "sub": username.strip(),
-        "role": "admin",
+        "role": role,
+        "auth_provider": auth_provider,
         "iat": now,
         "exp": now + ttl_seconds,
     }
+    if email:
+        payload["email"] = email
 
     header_b64 = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
     payload_b64 = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))

@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { ArrowLeft, Eye, EyeOff, Lock, MapPin } from "lucide-react";
 import { apiClient, setStoredAuthToken } from "../api/client";
 import type { AuthUser } from "../types/api";
@@ -6,17 +6,72 @@ import type { AuthUser } from "../types/api";
 interface AdminLoginProps {
   onSuccess: (user: AuthUser) => void;
   onBackToPublic: () => void;
+  initialError?: string | null;
+  onNavigateExternal?: (url: string) => void;
+}
+
+function MicrosoftLogo() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-4 w-4 shrink-0"
+      viewBox="0 0 21 21"
+      fill="none"
+    >
+      <rect x="1" y="1" width="9" height="9" fill="#F25022" />
+      <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
+      <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
+    </svg>
+  );
 }
 
 /**
  * Clean, human-designed sign-in screen gating the /admin studio.
  */
-export function AdminLogin({ onSuccess, onBackToPublic }: AdminLoginProps) {
+export function AdminLogin({
+  onSuccess,
+  onBackToPublic,
+  initialError = null,
+  onNavigateExternal = (url) => window.location.assign(url),
+}: AdminLoginProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
+  const [microsoftSsoUrl, setMicrosoftSsoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    setError(initialError);
+  }, [initialError]);
+
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .getAuthProviders()
+      .then((res) => {
+        if (!active) return;
+        if (
+          res &&
+          typeof res === "object" &&
+          !Array.isArray(res) &&
+          res.microsoft_sso_enabled === true &&
+          typeof res.microsoft_login_url === "string" &&
+          res.microsoft_login_url.length > 0
+        ) {
+          setMicrosoftSsoUrl(res.microsoft_login_url);
+        } else {
+          setMicrosoftSsoUrl(null);
+        }
+      })
+      .catch(() => {
+        if (active) setMicrosoftSsoUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -146,6 +201,26 @@ export function AdminLogin({ onSuccess, onBackToPublic }: AdminLoginProps) {
               {loading ? "Signing in..." : "Sign in to Studio"}
             </button>
           </form>
+
+          {microsoftSsoUrl && (
+            <div className="mt-5">
+              <div className="relative flex items-center justify-center mb-4">
+                <div className="w-full border-t border-slate-200" />
+                <span className="absolute bg-white px-2.5 text-xs text-slate-400">
+                  or continue with
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => onNavigateExternal(apiClient.getSsoLoginUrl(microsoftSsoUrl))}
+                className="studio-btn-secondary w-full py-2.5"
+              >
+                <MicrosoftLogo />
+                Sign in with Microsoft
+              </button>
+            </div>
+          )}
         </div>
 
         <p className="mt-5 text-center text-xs text-slate-400">

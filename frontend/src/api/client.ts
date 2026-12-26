@@ -4,6 +4,7 @@
  */
 import type {
   AOIValidationResult,
+  AuthProvidersResponse,
   ConflictResolution,
   DashboardOverview,
   GenerationManifest,
@@ -80,6 +81,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const apiClient = {
+  getAuthProviders: () => request<AuthProvidersResponse>("/api/v1/auth/providers"),
+  exchangeSsoCode: (code: string) =>
+    request<LoginResponse>("/api/v1/auth/sso/exchange", {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    }),
+  getSsoLoginUrl: (path: string) => resolveApiUrl(path),
   login: (payload: LoginRequest) =>
     request<LoginResponse>("/api/v1/auth/login", {
       method: "POST",
