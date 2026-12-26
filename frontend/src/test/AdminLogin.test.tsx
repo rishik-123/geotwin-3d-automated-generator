@@ -46,4 +46,48 @@ describe("AdminLogin", () => {
     fireEvent.click(screen.getByRole("button", { name: /Back to GeoTwin/i }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
+
+  it("hides Microsoft SSO button when disabled", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          password_enabled: true,
+          microsoft_sso_enabled: false,
+          microsoft_login_url: null,
+        }),
+      })
+    );
+    render(<AdminLogin onSuccess={vi.fn()} onBackToPublic={vi.fn()} />);
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: /Sign in with Microsoft/i })).not.toBeInTheDocument();
+    });
+  });
+
+  it("renders Microsoft SSO button when enabled and triggers external redirect", async () => {
+    const onNavigateExternal = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          password_enabled: true,
+          microsoft_sso_enabled: true,
+          microsoft_login_url: "/api/v1/auth/sso/microsoft/login",
+        }),
+      })
+    );
+    render(
+      <AdminLogin
+        onSuccess={vi.fn()}
+        onBackToPublic={vi.fn()}
+        onNavigateExternal={onNavigateExternal}
+      />
+    );
+    const msBtn = await screen.findByRole("button", { name: /Sign in with Microsoft/i });
+    fireEvent.click(msBtn);
+    expect(onNavigateExternal).toHaveBeenCalledTimes(1);
+    expect(onNavigateExternal.mock.calls[0][0]).toContain("/api/v1/auth/sso/microsoft/login");
+  });
 });
