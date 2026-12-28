@@ -62,6 +62,15 @@ class Settings(BaseSettings):
     overture_max_buildings: int = 15000
     overture_fetch_building_parts: bool = True
 
+    # Satellite Orthophoto Imagery (Esri World Imagery XYZ tiles, no API key required)
+    satellite_imagery_enabled: bool = True
+    satellite_tile_url_template: str = (
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+    )
+    satellite_max_zoom: int = 18
+    satellite_max_tiles: int = 25
+    satellite_texture_max_px: int = 1024
+
     # Guardrails & Rate Limits
     max_aoi_area_km2: float = 250.0
     min_aoi_area_km2: float = 0.0001
