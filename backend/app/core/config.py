@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     overture_auto_discover_release: bool = True
     overture_s3_bucket: str = "overturemaps-us-west-2"
     overture_s3_region: str = "us-west-2"
-    overture_query_timeout_seconds: float = 45.0
+    overture_query_timeout_seconds: float = 150.0
     overture_max_buildings: int = 15000
     overture_fetch_building_parts: bool = True
 
