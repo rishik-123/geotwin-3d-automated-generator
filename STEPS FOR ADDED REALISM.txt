@@ -1,0 +1,121 @@
+Step 1 — Establish a zero-card data pipeline
+Start with these sources:
+Data needed	Recommended source	Cost / access
+Building footprints and heights	Overture Buildings	Free open data
+Building parts	Overture building_part and OSM	Free open data
+Roads and map features	Overture map data	Free open data
+Elevation	Copernicus DEM on AWS	Free public dataset
+Aerial imagery	OpenAerialMap	Free; check each image's licence
+Overture provides building and building-part datasets, including geometry and available height information. It can be queried without downloading the entire global dataset. 
+Overture Documentation+2
+
+
+Important: Don't use Google Maps tiles. Also don't assume every satellite imagery service is free to reuse just because it lets you view imagery. Keep attribution and licence information with every downloaded asset.
+Step 2 — Audit your existing GeoTwin code before changing it
+Open your existing project in Antigravity and give it this prompt first. The purpose is to understand the pipeline, not immediately modify it.
+You are working on my existing GeoTwin 3D Automated Generator project.
+
+I want to improve the visual realism of generated 3D environments using free, openly accessible geospatial datasets. I do NOT want Google Maps 3D Tiles, Google Maps Platform, paid map APIs, or any service that requires entering credit-card details.
+
+IMPORTANT RULES:
+1. First inspect the entire existing project architecture.
+2. Do not modify any files yet.
+3. Identify the existing frontend, backend, generation pipeline, geospatial processing, terrain generation, building generation, mesh assembly, material generation, and 3D viewer.
+4. Identify the existing data sources and formats.
+5. Trace how an AOI/bounding box becomes terrain, buildings, roads, textures, and final 3D assets.
+6. Identify the exact functions and files responsible for each stage.
+7. Check whether the project already supports GeoJSON, GeoTIFF, GLB/GLTF, LAZ/point clouds, and texture assets.
+8. Identify performance bottlenecks and possible regressions.
+Return:
+- Current architecture diagram.
+- Exact relevant file paths and function names.
+- Existing capabilities that can be reused.
+- Missing capabilities.
+- Recommended implementation order.
+- Risks and compatibility issues.
+Do not rewrite existing modules, replace working features, or introduce a new architecture. Wait for my approval before implementing changes.
+
+
+
+
+When Antigravity returns the audit, keep it. We will use the real filenames and functions rather than guessing which modules to edit.
+Step 3 — Implement Overture building data
+Once the audit is complete, make Overture the primary building-data source.
+
+The official Overture Python CLI supports downloading buildings for a specific bounding box:
+pip install overturemaps
+
+
+Example command (the coordinates below are illustrative, not your project's AOI):
+overturemaps download \
+  --bbox=-71.068,42.353,-71.058,42.363 \
+  -f geojson \
+  --type=building \
+  -o buildings.geojson
+
+
+Source: Overture download quickstart.
+
+Then ask Antigravity to integrate it into the existing building generator.
+Implement Phase 1 of GeoTwin's realism upgrade: Overture building data integration.
+
+Before coding, use the architecture audit to identify the correct existing modules.
+
+Requirements:
+1. Download Overture building footprints for the user's selected AOI/bounding box.
+2. Support building and building_part features.
+3. Preserve source IDs, available height, names, levels, geometry, and source metadata.
+4. Validate and repair invalid geometries.
+5. Reproject coordinates into the project's existing local metric coordinate system.
+6. Convert valid footprints into 3D meshes using available height attributes.
+7. Use a clearly documented fallback height when the source has no height.
+8. Generate multi-part buildings where building_part data is available.
+9. Preserve existing building-generation functionality as a fallback.
+10. Avoid duplicate buildings when combining Overture and OSM data.
+11. Add caching so the same AOI does not repeatedly download identical data.
+12. Include Overture and OpenStreetMap attribution and licensing information.
+Add tests for missing heights, invalid polygons, multipolygons, building parts, duplicate features, and coordinate conversion.
+
+Do not introduce Google Maps, paid services, or credit-card-required APIs.
+
+Do not break existing generation jobs. Run the existing backend and frontend tests and report the results before declaring completion.
+
+
+
+
+Step 4 — Improve terrain and ground imagery
+Use Copernicus GLO-30 where suitable coverage exists. The AWS public dataset provides access without requiring an AWS account, although 30-metre resolution is not detailed enough to reproduce individual city streets or building surfaces. 
+Registry of Open Data on AWS+1
+
+
+For aerial imagery, investigate OpenAerialMap first. Check coverage for the actual AOI and each image's licence before using it. 
+OpenAerialMap+1
+
+
+Your terrain pipeline should:
+- Download and clip the elevation raster to the AOI.
+- Convert it into the coordinate system expected by GeoTwin.
+- Generate a terrain mesh.
+- Create UV coordinates.
+- Apply the appropriately licensed aerial texture.
+- Keep buildings as separate meshes, not part of the terrain texture.
+Step 5 — Add street-level facade imagery (optional)
+You can investigate Mapillary Developer after the first phases work.
+
+It has an API with image metadata such as camera direction, location and thumbnail fields. However, it requires a developer access token, image coverage varies, and imagery has attribution and licensing requirements. Some image fields may not be available for every image. 
+Mapillary Python SDK+3
+
+
+I would not make Mapillary a dependency for the first working version.
+
+Also, don't automatically stretch an entire street photograph across a building wall. That creates distorted facades. Use properly matched imagery or keep procedural facade materials as the fallback.
+Step 6 — Improve the Three.js renderer
+Only after geometry and textures are correct, improve:
+- Directional shadows.
+- Ambient occlusion.
+- Physically based materials.
+- Window glass and concrete roughness.
+- Road and pavement materials.
+- Realistic sun direction and environmental lighting.
+- Level-of-detail and performance optimisation.
+The goal is to make the existing 3D scene look convincing without sacrificing navigation performance.

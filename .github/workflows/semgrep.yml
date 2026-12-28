@@ -1,0 +1,53 @@
+name: Semgrep CE Security Scan
+on:
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  semgrep:
+    runs-on: [self-hosted, Linux, X64, Backup]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: repo
+
+      - name: Run Semgrep CE Scan
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -e SEMGREP_SETTINGS_FILE=/tmp/semgrep.yml \
+            -e GIT_CONFIG_COUNT=1 \
+            -e GIT_CONFIG_KEY_0=safe.directory \
+            -e GIT_CONFIG_VALUE_0=/src \
+            -v "${{ github.workspace }}/repo:/src" \
+            -w /src \
+            semgrep/semgrep \
+            semgrep scan \
+            --config auto \
+            --baseline-commit "${{ github.event.pull_request.base.sha }}" \
+            --sarif \
+            -o semgrep.sarif
+
+      - name: Install reviewdog
+        uses: reviewdog/action-setup@v1
+
+      - name: Post PR Comments & Block Medium/High Findings
+        working-directory: repo
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          reviewdog \
+            -f=sarif \
+            -name="semgrep" \
+            -reporter=github-pr-review \
+            -level=info \
+            -fail-level=error \
+            -filter-mode=diff_context \
+            < semgrep.sarif

@@ -20,6 +20,20 @@ class Settings(BaseSettings):
     auth_secret_key: str = "geotwin-dev-secret-change-in-prod"
     auth_token_ttl_hours: int = 24
 
+    # Microsoft Entra ID (OIDC v2.0) SSO
+    microsoft_sso_enabled: bool = False
+    microsoft_tenant_id: str = "organizations"
+    microsoft_client_id: Optional[str] = None
+    microsoft_client_secret: Optional[str] = None
+    microsoft_redirect_uri: str = "http://localhost:8000/api/v1/auth/sso/microsoft/callback"
+    microsoft_sso_scopes: str = "openid profile email"
+    microsoft_sso_allowed_emails: str = ""
+    microsoft_sso_allowed_domains: str = ""
+    microsoft_sso_allow_all_tenant_users: bool = False
+    sso_state_ttl_seconds: int = 600
+    sso_handoff_ttl_seconds: int = 60
+    frontend_base_url: str = "http://localhost:5173"
+
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     database_url: str = "postgresql+psycopg://geotwin:geotwin_dev_password@localhost:5432/geotwin_db"
@@ -114,6 +128,47 @@ class Settings(BaseSettings):
         ]
         seen: set[str] = set()
         return [u for u in urls if not (u in seen or seen.add(u))]
+
+    @property
+    def microsoft_sso_is_configured(self) -> bool:
+        return bool(
+            self.microsoft_sso_enabled
+            and self.microsoft_tenant_id.strip()
+            and self.microsoft_client_id
+            and self.microsoft_client_secret
+        )
+
+    @property
+    def microsoft_is_pinned_tenant(self) -> bool:
+        return self.microsoft_tenant_id.strip().lower() not in {
+            "",
+            "common",
+            "organizations",
+            "consumers",
+        }
+
+    @property
+    def microsoft_discovery_url(self) -> str:
+        return (
+            f"https://login.microsoftonline.com/"
+            f"{self.microsoft_tenant_id.strip()}/v2.0/.well-known/openid-configuration"
+        )
+
+    @property
+    def microsoft_allowed_email_set(self) -> set[str]:
+        return {
+            e.strip().lower()
+            for e in self.microsoft_sso_allowed_emails.split(",")
+            if e.strip()
+        }
+
+    @property
+    def microsoft_allowed_domain_set(self) -> set[str]:
+        return {
+            d.strip().lstrip("@").lower()
+            for d in self.microsoft_sso_allowed_domains.split(",")
+            if d.strip()
+        }
 
 
 @lru_cache

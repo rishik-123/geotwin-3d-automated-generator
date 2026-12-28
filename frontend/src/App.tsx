@@ -4,7 +4,7 @@
  * - "/admin": Authenticated Admin Studio for generating, inspecting, and managing 3D digital twins.
  * - "?view=fp": Standalone First-Person 3D walkthrough tab.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -50,6 +50,10 @@ function isAdminPath(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
+function isSsoCallbackPath(pathname: string): boolean {
+  return pathname === "/admin/auth/callback";
+}
+
 export default function App() {
   const urlParams = new URLSearchParams(window.location.search);
   const isStandaloneFp = urlParams.get("view") === "fp";
@@ -59,11 +63,21 @@ export default function App() {
 
   const [pathname, setPathname] = useState<string>(window.location.pathname);
   const inAdmin = isAdminPath(pathname);
+  const inSsoCallback = isSsoCallbackPath(pathname);
 
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authChecking, setAuthChecking] = useState<boolean>(() =>
-    Boolean(isAdminPath(window.location.pathname) && getStoredAuthToken())
+    Boolean(
+      isAdminPath(window.location.pathname) &&
+        !isSsoCallbackPath(window.location.pathname) &&
+        getStoredAuthToken()
+    )
   );
+  const [ssoExchanging, setSsoExchanging] = useState<boolean>(() =>
+    isSsoCallbackPath(window.location.pathname)
+  );
+  const [ssoError, setSsoError] = useState<string | null>(null);
+  const handledSsoCodeRef = useRef<string | null>(null);
 
   const [publicPreviewProject, setPublicPreviewProject] = useState<JobResponse | null>(null);
 
@@ -117,9 +131,53 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [publicPreviewProject]);
 
+  // Complete Microsoft SSO callback (/admin/auth/callback?code=... or ?error=...)
+  useEffect(() => {
+    if (!inSsoCallback) return;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const errCode = params.get("error");
+
+    if (errCode || !code) {
+      const msg =
+        errCode === "access_denied"
+          ? "Your Microsoft account is not authorized to access GeoTwin Admin."
+          : "Microsoft single sign-on failed. Please try again.";
+      setSsoError(msg);
+      setSsoExchanging(false);
+      setAuthChecking(false);
+      window.history.replaceState({}, "", "/admin");
+      setPathname("/admin");
+      return;
+    }
+
+    if (handledSsoCodeRef.current === code) return;
+    handledSsoCodeRef.current = code;
+    setSsoExchanging(true);
+
+    apiClient
+      .exchangeSsoCode(code)
+      .then((res) => {
+        setStoredAuthToken(res.access_token);
+        setAuthUser(res.user);
+        setSsoError(null);
+      })
+      .catch(() => {
+        clearStoredAuthToken();
+        setAuthUser(null);
+        setSsoError("Microsoft single sign-on failed or expired. Please try again.");
+      })
+      .finally(() => {
+        setSsoExchanging(false);
+        setAuthChecking(false);
+        window.history.replaceState({}, "", "/admin");
+        setPathname("/admin");
+      });
+  }, [inSsoCallback]);
+
   // Verify existing session token when entering /admin
   useEffect(() => {
-    if (!inAdmin) return;
+    if (!inAdmin || inSsoCallback) return;
     const token = getStoredAuthToken();
     if (!token) {
       setAuthUser(null);
@@ -130,14 +188,19 @@ export default function App() {
     apiClient
       .verifySession()
       .then((res) => {
-        setAuthUser({ username: res.username, role: res.role });
+        setAuthUser({
+          username: res.username,
+          role: res.role,
+          email: res.email ?? null,
+          auth_provider: res.auth_provider ?? "password",
+        });
       })
       .catch(() => {
         clearStoredAuthToken();
         setAuthUser(null);
       })
       .finally(() => setAuthChecking(false));
-  }, [inAdmin]);
+  }, [inAdmin, inSsoCallback]);
 
   const refreshJobs = useCallback(async () => {
     try {
@@ -332,6 +395,15 @@ export default function App() {
     );
   }
 
+  // /admin/auth/callback — exchanging one-time SSO handoff code
+  if (inSsoCallback || ssoExchanging) {
+    return (
+      <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center text-sm text-slate-500">
+        Completing Microsoft sign-in...
+      </div>
+    );
+  }
+
   // /admin route — verify session or show login screen
   if (authChecking) {
     return (
@@ -344,8 +416,15 @@ export default function App() {
   if (!authUser) {
     return (
       <AdminLogin
-        onSuccess={(user) => setAuthUser(user)}
-        onBackToPublic={() => navigateTo("/")}
+        initialError={ssoError}
+        onSuccess={(user) => {
+          setSsoError(null);
+          setAuthUser(user);
+        }}
+        onBackToPublic={() => {
+          setSsoError(null);
+          navigateTo("/");
+        }}
       />
     );
   }
@@ -420,8 +499,14 @@ export default function App() {
 
           <div className="flex items-center justify-between rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-800 truncate">{authUser.username}</p>
-              <p className="text-[11px] text-slate-400 capitalize">{authUser.role}</p>
+              <p className="text-xs font-medium text-slate-800 truncate">
+                {authUser.email || authUser.username}
+              </p>
+              <p className="text-[11px] text-slate-400 capitalize">
+                {authUser.auth_provider === "microsoft"
+                  ? `${authUser.role} · Microsoft SSO`
+                  : authUser.role}
+              </p>
             </div>
             <button
               type="button"
