@@ -59,11 +59,12 @@ def _normalize_sources(raw_sources: Any) -> list[dict[str, Any]]:
     cleaned: list[dict[str, Any]] = []
     for item in raw_sources:
         if isinstance(item, dict):
+            conf = item.get("confidence")
             cleaned.append(
                 {
                     "dataset": item.get("dataset"),
                     "record_id": item.get("record_id"),
-                    "confidence": item.get("confidence"),
+                    "confidence": float(conf) if conf is not None else None,
                     "license": item.get("license"),
                 }
             )
