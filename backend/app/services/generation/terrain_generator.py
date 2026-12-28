@@ -3,6 +3,7 @@
 from typing import Optional
 
 import numpy as np
+from PIL import Image
 from pydantic import BaseModel
 import trimesh
 
@@ -84,6 +85,7 @@ def generate_terrain_surface(
     materials: MaterialService,
     terrain_meta: Optional[TerrainMetadata],
     grid_resolution: int = 24,
+    satellite_image: Optional[Image.Image] = None,
 ) -> TerrainSurface:
     """Generate a triangulated terrain mesh aligned to the shared local coordinate frame."""
     frame = coord_service.frame
@@ -143,7 +145,19 @@ def generate_terrain_surface(
             faces.append([i0, i3, i2])
 
     mesh = trimesh.Trimesh(vertices=vertices, faces=np.array(faces, dtype=np.int64), process=True)
-    materials.apply_material(mesh, "terrain_dem" if has_dem else "terrain_fallback")
+    if satellite_image is not None:
+        sat_key = materials.register_satellite_material(satellite_image)
+        span_x = max(max_x - min_x, 1e-6)
+        span_z = max(max_z - min_z, 1e-6)
+        uvs = np.column_stack(
+            [
+                np.clip((mesh.vertices[:, 0] - min_x) / span_x, 0.0, 1.0),
+                np.clip((max_z - mesh.vertices[:, 2]) / span_z, 0.0, 1.0),
+            ]
+        )
+        materials.apply_material(mesh, sat_key, uv=uvs)
+    else:
+        materials.apply_material(mesh, "terrain_dem" if has_dem else "terrain_fallback")
 
     meta = TerrainGenerationResult(
         terrain_derived=has_dem,

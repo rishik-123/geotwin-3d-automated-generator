@@ -19,6 +19,7 @@ from app.services.generation.material_service import MaterialService
 from app.services.generation.mesh_assembler import assemble_scene
 from app.services.generation.road_generator import generate_roads_and_paths
 from app.services.generation.terrain_generator import generate_terrain_surface
+from app.services.providers.imagery import fetch_satellite_imagery
 from app.services.storage_service import StorageService
 from app.services.unified_geo import UnifiedGeographicDataset
 
@@ -64,18 +65,24 @@ def run_3d_generation_pipeline(
 
     materials = MaterialService()
 
+    # 2b. Optional satellite orthophoto imagery for terrain & flat-roof draping
+    sat_res = fetch_satellite_imagery(dataset.aoi_bbox, settings)
+    sat_image = sat_res.image if sat_res.status == "available" else None
+
     # 3. Terrain mesh generation
     terrain_surface = generate_terrain_surface(
         coord_service,
         materials,
         dataset.terrain,
         grid_resolution=settings.terrain_grid_resolution,
+        satellite_image=sat_image,
     )
     _report(
         "terrain_generation",
         35,
         "Stage 3: Terrain Mesh Generation",
         f"Terrain generated ({'DEM-derived' if terrain_surface.metadata.terrain_derived else 'Flat-ground fallback'}, "
+        f"{'satellite-draped' if sat_image is not None else 'procedural ground'}, "
         f"{terrain_surface.metadata.vertex_count} vertices).",
     )
 
@@ -86,6 +93,7 @@ def run_3d_generation_pipeline(
         terrain_surface,
         materials,
         default_height_m=settings.default_building_height_m,
+        use_satellite_roofs=(sat_image is not None),
     )
     _report(
         "building_generation",

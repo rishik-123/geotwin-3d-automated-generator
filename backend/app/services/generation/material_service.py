@@ -1,7 +1,9 @@
 """Reusable PBR material and colourful procedural architectural facade texture system."""
 
+from typing import Optional
+
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageColor, ImageDraw
 import trimesh
 from trimesh.visual.material import PBRMaterial
 
@@ -233,6 +235,69 @@ class MaterialService:
 
     def get(self, key: str) -> PBRMaterial:
         return self._materials[key]
+
+    def register_satellite_material(self, image: Image.Image) -> str:
+        """Register an AOI satellite orthophoto texture material for terrain and flat rooftops."""
+        key = "terrain_satellite"
+        self._materials[key] = PBRMaterial(
+            name=key,
+            baseColorTexture=image,
+            metallicFactor=0.0,
+            roughnessFactor=0.95,
+        )
+        return key
+
+    @staticmethod
+    def _parse_color_rgb(raw_color: Optional[str]) -> Optional[tuple[int, int, int]]:
+        if not raw_color or not isinstance(raw_color, str):
+            return None
+        cleaned = raw_color.strip().lower()
+        if not cleaned:
+            return None
+        try:
+            rgb = ImageColor.getrgb(cleaned)
+            return (int(rgb[0]), int(rgb[1]), int(rgb[2]))
+        except ValueError:
+            return None
+
+    def get_facade_material_key(self, base_key: str, facade_color: Optional[str]) -> str:
+        """Return a cached facade material key tinted to Overture/OSM facade_color when valid."""
+        rgb = self._parse_color_rgb(facade_color)
+        if rgb is None:
+            return base_key
+        cache_key = f"{base_key}_rgb_{rgb[0]}_{rgb[1]}_{rgb[2]}"
+        if cache_key not in self._materials:
+            frame_rgb = (max(0, rgb[0] - 48), max(0, rgb[1] - 48), max(0, rgb[2] - 48))
+            ground_rgb = (max(0, rgb[0] - 28), max(0, rgb[1] - 28), max(0, rgb[2] - 28))
+            arched = base_key in ("facade_religious", "facade_heritage")
+            self._materials[cache_key] = PBRMaterial(
+                name=cache_key,
+                baseColorTexture=_make_facade_image(
+                    wall_rgb=rgb,
+                    window_rgb=(28, 46, 66),
+                    frame_rgb=frame_rgb,
+                    ground_rgb=ground_rgb,
+                    arched=arched,
+                ),
+                metallicFactor=0.08,
+                roughnessFactor=0.72,
+            )
+        return cache_key
+
+    def get_roof_material_key(self, base_key: str, roof_color: Optional[str]) -> str:
+        """Return a cached roof material key tinted to Overture/OSM roof_color when valid."""
+        rgb = self._parse_color_rgb(roof_color)
+        if rgb is None:
+            return base_key
+        cache_key = f"roof_rgb_{rgb[0]}_{rgb[1]}_{rgb[2]}"
+        if cache_key not in self._materials:
+            self._materials[cache_key] = PBRMaterial(
+                name=cache_key,
+                baseColorFactor=[round(rgb[0] / 255.0, 3), round(rgb[1] / 255.0, 3), round(rgb[2] / 255.0, 3), 1.0],
+                metallicFactor=0.06,
+                roughnessFactor=0.84,
+            )
+        return cache_key
 
     def apply_material(
         self,

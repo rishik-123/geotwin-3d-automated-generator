@@ -244,6 +244,7 @@ def generate_buildings(
     materials: MaterialService,
     *,
     default_height_m: float = 12.0,
+    use_satellite_roofs: bool = False,
 ) -> tuple[list[tuple[str, trimesh.Trimesh]], BuildingGenerationResult]:
     """Generate textured 3D buildings with rooftops and explicit height provenance."""
     result = BuildingGenerationResult(buildings_processed=len(features))
@@ -286,6 +287,8 @@ def generate_buildings(
             continue
 
         semantic_type, facade_key, roof_key = _classify_building(props, idx)
+        facade_key = materials.get_facade_material_key(facade_key, props.get("facade_color"))
+        roof_key = materials.get_roof_material_key(roof_key, props.get("roof_color"))
 
         raw_height = props.get("height_m")
         raw_source = props.get("height_source", "missing")
@@ -358,7 +361,20 @@ def generate_buildings(
                 materials.apply_material(walls_mesh, facade_key, uv=wall_uvs)
 
                 roof_mesh = _build_roof_mesh(poly, top_y, r_shape, r_height)
-                materials.apply_material(roof_mesh, roof_key)
+                is_flat_roof = not r_shape or str(r_shape).strip().lower() in ("flat", "none", "")
+                if use_satellite_roofs and is_flat_roof and not props.get("roof_color"):
+                    frame = coord_service.frame
+                    span_x = max(frame.max_x_m - frame.min_x_m, 1e-6)
+                    span_z = max(frame.max_z_m - frame.min_z_m, 1e-6)
+                    roof_uvs = np.column_stack(
+                        [
+                            np.clip((roof_mesh.vertices[:, 0] - frame.min_x_m) / span_x, 0.0, 1.0),
+                            np.clip((frame.max_z_m - roof_mesh.vertices[:, 2]) / span_z, 0.0, 1.0),
+                        ]
+                    )
+                    materials.apply_material(roof_mesh, "terrain_satellite", uv=roof_uvs)
+                else:
+                    materials.apply_material(roof_mesh, roof_key)
 
                 suffix = "" if p_idx == 0 else f"_p{p_idx}"
                 meshes.append((f"{base_node_name}{suffix}_walls", walls_mesh))
