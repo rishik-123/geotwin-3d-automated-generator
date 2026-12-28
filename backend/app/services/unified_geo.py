@@ -5,6 +5,7 @@ from typing import Any, Optional
 import geopandas as gpd
 from pydantic import BaseModel, Field
 from shapely.geometry import LineString, Polygon, mapping, shape
+from shapely.strtree import STRtree
 from shapely.validation import make_valid
 
 from app.services.providers.elevation import TerrainMetadata
@@ -20,6 +21,10 @@ class GeoJSONValidationError(ValueError):
 class ValidationStats(BaseModel):
     raw_elements: int = 0
     buildings_count: int = 0
+    overture_buildings_count: int = 0
+    osm_buildings_count: int = 0
+    deduplicated_buildings_count: int = 0
+    building_parts_count: int = 0
     buildings_with_known_heights: int = 0
     buildings_with_estimated_heights: int = 0
     buildings_missing_heights: int = 0
@@ -130,6 +135,228 @@ def _compute_metric_measures(features: list[dict[str, Any]], normalized_crs: str
     return features
 
 
+def _normalize_overture_buildings(
+    overture_buildings: list[dict[str, Any]],
+    overture_building_parts: list[dict[str, Any]],
+    *,
+    overture_release: Optional[str],
+    overture_retrieved_at: Optional[str],
+    normalized_crs: str,
+    stats: ValidationStats,
+) -> tuple[list[dict[str, Any]], list[Any]]:
+    """Normalize Overture building and building_part records into GeoJSON features."""
+    parts_by_building: dict[str, list[dict[str, Any]]] = {}
+    for part in overture_building_parts:
+        parent_id = str(part.get("building_id") or "")
+        geom_raw = part.get("geometry")
+        if not parent_id or not geom_raw:
+            continue
+        try:
+            p_geom = shape(geom_raw)
+            if not p_geom.is_valid:
+                p_geom = make_valid(p_geom)
+            if p_geom.is_empty or p_geom.geom_type not in ("Polygon", "MultiPolygon"):
+                continue
+        except Exception:
+            continue
+
+        p_height = parse_height_meters(part.get("height"))
+        p_levels = parse_levels(part.get("num_floors"))
+        if p_height is None and p_levels is not None:
+            p_height = round(p_levels * 3.2, 2)
+        p_min_h = part.get("min_height")
+        parts_by_building.setdefault(parent_id, []).append(
+            {
+                "id": str(part.get("id") or ""),
+                "geometry": mapping(p_geom),
+                "height_m": p_height,
+                "min_height_m": float(p_min_h) if p_min_h is not None else 0.0,
+                "levels": p_levels,
+                "roof_shape": part.get("roof_shape"),
+                "roof_height": part.get("roof_height"),
+                "roof_color": part.get("roof_color"),
+                "roof_material": part.get("roof_material"),
+                "facade_color": part.get("facade_color"),
+                "facade_material": part.get("facade_material"),
+            }
+        )
+
+    ov_features: list[dict[str, Any]] = []
+    ov_geoms: list[Any] = []
+    for b in overture_buildings:
+        if b.get("is_underground"):
+            continue
+        geom_raw = b.get("geometry")
+        if not geom_raw:
+            stats.geometries_dropped += 1
+            continue
+        try:
+            poly = shape(geom_raw)
+        except Exception:
+            stats.geometries_dropped += 1
+            continue
+        if poly.is_empty:
+            stats.geometries_dropped += 1
+            continue
+        if not poly.is_valid:
+            poly = make_valid(poly)
+            stats.geometries_repaired += 1
+            if poly.is_empty or poly.geom_type not in ("Polygon", "MultiPolygon"):
+                stats.geometries_dropped += 1
+                continue
+
+        ov_id = str(b.get("id") or "")
+        known_h = parse_height_meters(b.get("height"))
+        levels = parse_levels(b.get("num_floors"))
+        if known_h is not None:
+            height_source = "source_verified"
+            effective_h = known_h
+        elif levels is not None:
+            height_source = "estimated"
+            effective_h = round(levels * 3.2, 2)
+        else:
+            height_source = "missing"
+            effective_h = None
+
+        parts = parts_by_building.get(ov_id, [])
+        stats.building_parts_count += len(parts)
+
+        ov_features.append(
+            {
+                "type": "Feature",
+                "geometry": mapping(poly),
+                "properties": {
+                    "feature_layer": "building",
+                    "osm_id": f"overture/{ov_id}",
+                    "overture_id": ov_id,
+                    "name": b.get("name"),
+                    "category": b.get("building_class") or b.get("subtype") or "building",
+                    "subtype": b.get("subtype"),
+                    "amenity": None,
+                    "religion": None,
+                    "healthcare": None,
+                    "historic": None,
+                    "tourism": None,
+                    "height_m": effective_h,
+                    "min_height_m": b.get("min_height"),
+                    "levels": levels,
+                    "height_source": height_source,
+                    "roof_shape": b.get("roof_shape"),
+                    "roof_height": b.get("roof_height"),
+                    "roof_color": b.get("roof_color"),
+                    "roof_material": b.get("roof_material"),
+                    "facade_color": b.get("facade_color"),
+                    "facade_material": b.get("facade_material"),
+                    "has_parts": bool(parts),
+                    "parts": parts,
+                    "provenance": {
+                        "source_provider": "overture_maps",
+                        "overture_release": overture_release,
+                        "licence": "CDLA-Permissive-2.0 / ODbL-1.0 (© Overture Maps Foundation)",
+                        "retrieved_at": overture_retrieved_at,
+                        "original_crs": "EPSG:4326",
+                        "normalized_crs": normalized_crs,
+                        "dataset_sources": b.get("sources") or [],
+                    },
+                },
+            }
+        )
+        ov_geoms.append(poly)
+
+    return ov_features, ov_geoms
+
+
+def _merge_osm_and_overture_buildings(
+    osm_features: list[dict[str, Any]],
+    osm_geoms: list[Any],
+    ov_features: list[dict[str, Any]],
+    ov_geoms: list[Any],
+    stats: ValidationStats,
+) -> list[dict[str, Any]]:
+    """Merge Overture and OSM buildings using spatial IoU/overlap matching to avoid duplicates."""
+    stats.overture_buildings_count = len(ov_features)
+    stats.osm_buildings_count = len(osm_features)
+
+    if not ov_features:
+        merged = list(osm_features)
+    elif not osm_features:
+        merged = list(ov_features)
+    else:
+        tree = STRtree(ov_geoms)
+        kept_osm: list[dict[str, Any]] = []
+
+        for osm_feat, osm_geom in zip(osm_features, osm_geoms):
+            osm_area = osm_geom.area
+            if osm_area <= 0:
+                continue
+
+            best_idx: Optional[int] = None
+            best_score = 0.0
+            for cand_idx in tree.query(osm_geom):
+                ov_geom = ov_geoms[int(cand_idx)]
+                if not osm_geom.intersects(ov_geom):
+                    continue
+                inter_area = osm_geom.intersection(ov_geom).area
+                if inter_area <= 0:
+                    continue
+                union_area = osm_area + ov_geom.area - inter_area
+                iou = inter_area / union_area if union_area > 0 else 0.0
+                overlap_ratio = inter_area / min(osm_area, ov_geom.area)
+                if iou >= 0.35 or overlap_ratio >= 0.55:
+                    score = max(iou, overlap_ratio * 0.9)
+                    if score > best_score:
+                        best_score = score
+                        best_idx = int(cand_idx)
+
+            if best_idx is not None:
+                stats.deduplicated_buildings_count += 1
+                ov_props = ov_features[best_idx]["properties"]
+                osm_props = osm_feat["properties"]
+
+                # Enrich Overture feature with non-fabricated OSM attributes where missing
+                if not ov_props.get("name") and osm_props.get("name"):
+                    ov_props["name"] = osm_props["name"]
+                for k in ("amenity", "religion", "healthcare", "historic", "tourism"):
+                    if not ov_props.get(k) and osm_props.get(k):
+                        ov_props[k] = osm_props[k]
+                if osm_props.get("category") and ov_props.get("category") in (None, "building", "yes"):
+                    ov_props["category"] = osm_props["category"]
+
+                # Height precedence: source_verified > estimated > missing
+                ov_src = ov_props.get("height_source", "missing")
+                osm_src = osm_props.get("height_source", "missing")
+                rank = {"source_verified": 2, "estimated": 1, "missing": 0}
+                if rank.get(osm_src, 0) > rank.get(ov_src, 0):
+                    ov_props["height_m"] = osm_props.get("height_m")
+                    ov_props["levels"] = osm_props.get("levels") or ov_props.get("levels")
+                    ov_props["height_source"] = osm_src
+
+                if not ov_props.get("roof_shape") and osm_props.get("roof_shape"):
+                    ov_props["roof_shape"] = osm_props["roof_shape"]
+                if not ov_props.get("roof_material") and osm_props.get("roof_material"):
+                    ov_props["roof_material"] = osm_props["roof_material"]
+
+                prov = ov_props.get("provenance") or {}
+                prov["source_provider"] = "overture_maps+osm_overpass"
+                prov["osm_id"] = osm_props.get("osm_id")
+                ov_props["provenance"] = prov
+            else:
+                kept_osm.append(osm_feat)
+
+        merged = list(ov_features) + kept_osm
+
+    for feat in merged:
+        h_src = feat["properties"].get("height_source", "missing")
+        if h_src == "source_verified":
+            stats.buildings_with_known_heights += 1
+        elif h_src == "estimated":
+            stats.buildings_with_estimated_heights += 1
+        else:
+            stats.buildings_missing_heights += 1
+
+    return merged
+
+
 def build_unified_dataset(
     *,
     aoi_bbox: list[float],
@@ -137,10 +364,15 @@ def build_unified_dataset(
     osm_elements: list[dict[str, Any]],
     retrieved_at: str,
     terrain: Optional[TerrainMetadata] = None,
+    overture_buildings: Optional[list[dict[str, Any]]] = None,
+    overture_building_parts: Optional[list[dict[str, Any]]] = None,
+    overture_release: Optional[str] = None,
+    overture_retrieved_at: Optional[str] = None,
 ) -> UnifiedGeographicDataset:
-    """Transform raw OSM Overpass elements into a validated, CRS-normalized UnifiedGeographicDataset."""
-    stats = ValidationStats(raw_elements=len(osm_elements))
-    building_features: list[dict[str, Any]] = []
+    """Transform OSM Overpass and optional Overture Maps data into a validated, deduplicated UnifiedGeographicDataset."""
+    stats = ValidationStats(raw_elements=len(osm_elements) + len(overture_buildings or []))
+    osm_building_features: list[dict[str, Any]] = []
+    osm_building_geoms: list[Any] = []
     road_features: list[dict[str, Any]] = []
     open_space_features: list[dict[str, Any]] = []
     poi_features: list[dict[str, Any]] = []
@@ -179,17 +411,14 @@ def build_unified_dataset(
             if known_h is not None:
                 height_source = "source_verified"
                 effective_h = known_h
-                stats.buildings_with_known_heights += 1
             elif levels is not None:
                 height_source = "estimated"
                 effective_h = round(levels * 3.2, 2)
-                stats.buildings_with_estimated_heights += 1
             else:
                 height_source = "missing"
                 effective_h = None
-                stats.buildings_missing_heights += 1
 
-            building_features.append(
+            osm_building_features.append(
                 {
                     "type": "Feature",
                     "geometry": mapping(poly),
@@ -208,10 +437,11 @@ def build_unified_dataset(
                         "height_source": height_source,
                         "roof_shape": tags.get("roof:shape"),
                         "roof_material": tags.get("roof:material"),
-                        "provenance": provenance_base,
+                        "provenance": dict(provenance_base),
                     },
                 }
             )
+            osm_building_geoms.append(poly)
             continue
 
         # 2. Roads & pedestrian paths
@@ -323,6 +553,22 @@ def build_unified_dataset(
                         },
                     }
                 )
+
+    ov_features, ov_geoms = _normalize_overture_buildings(
+        overture_buildings or [],
+        overture_building_parts or [],
+        overture_release=overture_release,
+        overture_retrieved_at=overture_retrieved_at,
+        normalized_crs=normalized_crs,
+        stats=stats,
+    )
+    building_features = _merge_osm_and_overture_buildings(
+        osm_building_features,
+        osm_building_geoms,
+        ov_features,
+        ov_geoms,
+        stats,
+    )
 
     building_features = _compute_metric_measures(building_features, normalized_crs, "area")
     road_features = _compute_metric_measures(road_features, normalized_crs, "length")
