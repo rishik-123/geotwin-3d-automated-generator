@@ -117,6 +117,97 @@ def _build_flat_roof(poly: Polygon, top_y: float) -> trimesh.Trimesh:
     return trimesh.Trimesh(vertices=new_verts, faces=extruded.faces.copy(), process=False)
 
 
+def _build_roof_mesh(
+    poly: Polygon,
+    top_y: float,
+    roof_shape: Optional[str],
+    roof_height: Optional[float] = None,
+) -> trimesh.Trimesh:
+    """Build a 3D roof mesh based on verified roof_shape (gabled, hipped, pyramidal, dome, or flat)."""
+    if not roof_shape:
+        return _build_flat_roof(poly, top_y)
+    shape_key = str(roof_shape).strip().lower()
+    if shape_key in ("flat", "none", ""):
+        return _build_flat_roof(poly, top_y)
+
+    try:
+        mrr = poly.minimum_rotated_rectangle
+        mrr_coords = list(mrr.exterior.coords)
+        if len(mrr_coords) < 5:
+            return _build_flat_roof(poly, top_y)
+        p0, p1, p2, p3 = [np.array(c[:2], dtype=np.float64) for c in mrr_coords[:4]]
+        e01 = np.linalg.norm(p1 - p0)
+        e12 = np.linalg.norm(p2 - p1)
+        min_dim = min(e01, e12)
+        if min_dim < 1.5:
+            return _build_flat_roof(poly, top_y)
+
+        if roof_height is not None and 0.3 <= float(roof_height) <= 25.0:
+            rh = float(roof_height)
+        else:
+            rh = min(max(min_dim * 0.22, 1.2), 4.5)
+
+        if shape_key in ("pyramidal", "pyramid"):
+            coords = list(poly.exterior.coords)
+            if not poly.exterior.is_ccw:
+                coords = list(reversed(coords))
+            cx, cy = poly.centroid.x, poly.centroid.y
+            verts = [[float(x), top_y, -float(y)] for x, y in coords[:-1]]
+            apex_idx = len(verts)
+            verts.append([float(cx), top_y + rh, -float(cy)])
+            n = len(coords) - 1
+            faces = [[i, (i + 1) % n, apex_idx] for i in range(n)]
+            return trimesh.Trimesh(vertices=np.array(verts, dtype=np.float64), faces=np.array(faces, dtype=np.int64), process=False)
+
+        if shape_key in ("gabled", "gable", "hipped", "hip"):
+            # Orient so (a0, a1) and (b0, b1) are the two long edges
+            if e01 >= e12:
+                a0, a1, b1, b0 = p0, p1, p2, p3
+            else:
+                a0, a1, b1, b0 = p1, p2, p3, p0
+            mid_start = (a0 + b0) * 0.5
+            mid_end = (a1 + b1) * 0.5
+            if shape_key in ("hipped", "hip"):
+                inset = min(0.28, (min_dim * 0.4) / max(e01, e12, 1.0))
+                r0 = mid_start + (mid_end - mid_start) * inset
+                r1 = mid_end - (mid_end - mid_start) * inset
+            else:
+                r0, r1 = mid_start, mid_end
+
+            verts = np.array(
+                [
+                    [a0[0], top_y, -a0[1]],      # 0
+                    [a1[0], top_y, -a1[1]],      # 1
+                    [b1[0], top_y, -b1[1]],      # 2
+                    [b0[0], top_y, -b0[1]],      # 3
+                    [r0[0], top_y + rh, -r0[1]], # 4
+                    [r1[0], top_y + rh, -r1[1]], # 5
+                ],
+                dtype=np.float64,
+            )
+            faces = np.array(
+                [
+                    [0, 1, 5], [0, 5, 4],  # slope A
+                    [2, 3, 4], [2, 4, 5],  # slope B
+                    [3, 0, 4],             # gable/hip end 0
+                    [1, 2, 5],             # gable/hip end 1
+                ],
+                dtype=np.int64,
+            )
+            return trimesh.Trimesh(vertices=verts, faces=faces, process=False)
+
+        if shape_key in ("dome", "onion"):
+            radius = min(max(min_dim * 0.42, 1.2), 12.0)
+            dome = trimesh.creation.icosphere(subdivisions=2, radius=radius)
+            dome.apply_scale([1.0, min(rh / max(radius, 0.5), 1.2), 1.0])
+            dome.apply_translation([poly.centroid.x, top_y, -poly.centroid.y])
+            return dome
+    except Exception:
+        pass
+
+    return _build_flat_roof(poly, top_y)
+
+
 def _build_rooftop_details(
     poly: Polygon,
     top_y: float,
@@ -224,31 +315,58 @@ def generate_buildings(
         generated_any = False
         label_xyz: Optional[list[float]] = None
 
-        for p_idx, poly in enumerate(polygons):
-            if poly.is_empty or poly.area < 2.0:
-                continue
+        # Build list of (poly, part_min_h, part_h, part_roof_shape, part_roof_height)
+        extrusion_specs: list[tuple[Polygon, float, float, Optional[str], Optional[float]]] = []
+        raw_parts = props.get("parts") or []
+        if isinstance(raw_parts, list) and len(raw_parts) > 0:
+            for part in raw_parts:
+                p_geom_raw = part.get("geometry")
+                if not p_geom_raw:
+                    continue
+                try:
+                    p_local = coord_service.to_local_2d(make_valid(shape(p_geom_raw)))
+                except Exception:
+                    continue
+                p_polys = [p_local] if isinstance(p_local, Polygon) else (list(p_local.geoms) if isinstance(p_local, MultiPolygon) else [])
+                p_min_h = float(part.get("min_height_m") or 0.0)
+                p_h = float(part.get("height_m") or height_m)
+                if p_h <= p_min_h:
+                    p_h = max(height_m, p_min_h + 3.0)
+                p_rshape = part.get("roof_shape") or props.get("roof_shape")
+                p_rheight = part.get("roof_height") if part.get("roof_height") is not None else props.get("roof_height")
+                for pp in p_polys:
+                    if not pp.is_empty and pp.area >= 2.0:
+                        extrusion_specs.append((pp, p_min_h, p_h, p_rshape, p_rheight))
+
+        if not extrusion_specs:
+            for poly in polygons:
+                if not poly.is_empty and poly.area >= 2.0:
+                    extrusion_specs.append((poly, 0.0, height_m, props.get("roof_shape"), props.get("roof_height")))
+
+        for p_idx, (poly, part_min_h, part_h, r_shape, r_height) in enumerate(extrusion_specs):
             try:
                 # Sample terrain at all exterior corners + centroid so buildings never float on slopes
                 sample_pts = list(poly.exterior.coords) + [(poly.centroid.x, poly.centroid.y)]
                 corner_elevs = [terrain.sample_elevation_at(float(px), -float(py)) for px, py in sample_pts]
                 min_gy = min(corner_elevs)
                 max_gy = max(corner_elevs)
-                base_y = min_gy - 1.5
-                top_y = max_gy + height_m
-                effective_h = top_y - base_y
+                base_y = (min_gy - 1.5) if part_min_h <= 0.01 else (max_gy + part_min_h)
+                top_y = max_gy + part_h
+                effective_h = max(top_y - base_y, 0.5)
 
                 walls_mesh, wall_uvs = _build_textured_walls(poly, base_y, effective_h)
                 materials.apply_material(walls_mesh, facade_key, uv=wall_uvs)
 
-                roof_mesh = _build_flat_roof(poly, top_y)
+                roof_mesh = _build_roof_mesh(poly, top_y, r_shape, r_height)
                 materials.apply_material(roof_mesh, roof_key)
 
                 suffix = "" if p_idx == 0 else f"_p{p_idx}"
                 meshes.append((f"{base_node_name}{suffix}_walls", walls_mesh))
                 meshes.append((f"{base_node_name}{suffix}_roof", roof_mesh))
 
-                for d_name, d_mesh in _build_rooftop_details(poly, top_y, semantic_type, materials):
-                    meshes.append((f"{base_node_name}{suffix}_{d_name}", d_mesh))
+                if not r_shape or str(r_shape).strip().lower() == "flat":
+                    for d_name, d_mesh in _build_rooftop_details(poly, top_y, semantic_type, materials):
+                        meshes.append((f"{base_node_name}{suffix}_{d_name}", d_mesh))
 
                 if label_xyz is None:
                     label_xyz = [
