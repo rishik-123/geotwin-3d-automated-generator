@@ -51,6 +51,17 @@ class Settings(BaseSettings):
     elevation_api_url: str = "https://api.open-meteo.com/v1/elevation"
     copernicus_dem_geotiff_path: Optional[str] = None
 
+    # Overture Maps GeoParquet Provider (DuckDB HTTPFS + Spatial)
+    overture_enabled: bool = True
+    overture_stac_catalog_url: str = "https://stac.overturemaps.org/catalog.json"
+    overture_release: str = "2026-12-16.0"
+    overture_auto_discover_release: bool = True
+    overture_s3_bucket: str = "overturemaps-us-west-2"
+    overture_s3_region: str = "us-west-2"
+    overture_query_timeout_seconds: float = 45.0
+    overture_max_buildings: int = 15000
+    overture_fetch_building_parts: bool = True
+
     # Guardrails & Rate Limits
     max_aoi_area_km2: float = 250.0
     min_aoi_area_km2: float = 0.0001
