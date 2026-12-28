@@ -29,8 +29,7 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
     && pip install --no-cache-dir -r requirements.txt \
-    && python -c "import open3d, pycolmap, laspy, cv2, rasterio, geopandas, trimesh, fitz, psycopg, boto3; print('ALL_IMPORTS_OK')"
-
+    && python -c "import open3d, pycolmap, laspy, cv2, rasterio, geopandas, trimesh, fitz, psycopg, boto3, duckdb; c=duckdb.connect(); c.execute('INSTALL spatial'); c.execute('LOAD spatial'); c.execute('INSTALL httpfs'); c.execute('LOAD httpfs'); print('ALL_IMPORTS_OK'); print('DUCKDB_EXTENSIONS_OK')"
 COPY app ./app
 COPY pyproject.toml .
 
