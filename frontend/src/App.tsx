@@ -23,6 +23,7 @@ import {
   apiClient,
   clearStoredAuthToken,
   getStoredAuthToken,
+  setStoredAuthToken,
 } from "./api/client";
 import { AdminLogin } from "./components/AdminLogin";
 import { JobStatusPanel } from "./components/JobStatusPanel";
