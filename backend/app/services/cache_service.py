@@ -14,15 +14,20 @@ logger = logging.getLogger(__name__)
 
 
 class CacheService:
-    """Thread-safe Redis cache with graceful fallback when Redis is unavailable."""
+    """Thread-safe Redis cache with graceful in-memory fallback when Redis is unavailable."""
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._rate_lock = Lock()
+        self._mem_lock = Lock()
         self._last_call: dict[str, float] = {}
+        self._mem_cache: dict[str, tuple[float, str]] = {}
         self._client: Optional[redis.Redis] = None
+        self._redis_disabled = False
 
     def _get_client(self) -> Optional[redis.Redis]:
+        if self._redis_disabled:
+            return None
         if self._client is None:
             try:
                 self._client = redis.Redis.from_url(
@@ -32,34 +37,48 @@ class CacheService:
                     decode_responses=True,
                 )
             except Exception as exc:
-                logger.warning("Failed to initialize Redis client: %s", exc)
+                logger.warning("Failed to initialize Redis client, using in-memory cache: %s", exc)
+                self._redis_disabled = True
                 return None
         return self._client
 
     def get_json(self, key: str) -> Optional[Any]:
         client = self._get_client()
-        if client is None:
-            return None
-        try:
-            raw = client.get(key)
-            if raw is None:
+        if client is not None:
+            try:
+                raw = client.get(key)
+                if raw is None:
+                    return None
+                return json.loads(raw)
+            except Exception as exc:
+                logger.warning("Redis unavailable, switching to in-memory cache (%s)", exc)
+                self._redis_disabled = True
+        with self._mem_lock:
+            entry = self._mem_cache.get(key)
+            if entry is None:
+                return None
+            expires_at, raw = entry
+            if time.monotonic() > expires_at:
+                self._mem_cache.pop(key, None)
                 return None
             return json.loads(raw)
-        except Exception as exc:
-            logger.warning("Redis GET failed for key %s: %s", key, exc)
-            return None
 
     def set_json(self, key: str, value: Any, ttl_seconds: Optional[int] = None) -> bool:
-        client = self._get_client()
-        if client is None:
-            return False
         ttl = ttl_seconds or self._settings.cache_ttl_seconds
-        try:
-            client.setex(key, ttl, json.dumps(value))
-            return True
-        except Exception as exc:
-            logger.warning("Redis SETEX failed for key %s: %s", key, exc)
-            return False
+        serialized = json.dumps(value)
+        client = self._get_client()
+        if client is not None:
+            try:
+                client.setex(key, ttl, serialized)
+                return True
+            except Exception as exc:
+                logger.warning("Redis unavailable, switching to in-memory cache (%s)", exc)
+                self._redis_disabled = True
+        with self._mem_lock:
+            if len(self._mem_cache) >= 256:
+                self._mem_cache.pop(next(iter(self._mem_cache)))
+            self._mem_cache[key] = (time.monotonic() + ttl, serialized)
+        return True
 
     def pop_json(self, key: str) -> Optional[Any]:
         """Atomically fetch and delete a JSON key (single-use consumption)."""

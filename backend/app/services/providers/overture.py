@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
+import gc
 import hashlib
 import json
 import logging
@@ -209,6 +210,9 @@ class OvertureMapsProvider(OvertureProvider):
             _load_duckdb_extensions(con, allow_install=True)
             if self._parquet_uri_builder is None:
                 con.execute(f"SET s3_region = '{self._settings.overture_s3_region}';")
+                con.execute(f"SET memory_limit = '{self._settings.overture_memory_limit}';")
+                con.execute(f"SET threads = {int(self._settings.overture_threads)};")
+                con.execute("SET preserve_insertion_order = false;")
                 timeout_ms = max(5000, int(self._settings.overture_query_timeout_seconds * 1000))
                 con.execute(f"SET http_timeout = {timeout_ms};")
 
@@ -320,6 +324,7 @@ class OvertureMapsProvider(OvertureProvider):
                     con.close()
                 except Exception:
                     pass
+            gc.collect()
 
         duration_ms = round((time.monotonic() - t0) * 1000.0, 2)
         retrieved_at = datetime.now(timezone.utc).isoformat()

@@ -75,6 +75,8 @@ class Settings(BaseSettings):
     overture_query_timeout_seconds: float = 150.0
     overture_max_buildings: int = 15000
     overture_fetch_building_parts: bool = True
+    overture_memory_limit: str = "180MB"
+    overture_threads: int = 1
 
     # Satellite Orthophoto Imagery (Esri World Imagery XYZ tiles, no API key required)
     satellite_imagery_enabled: bool = True
